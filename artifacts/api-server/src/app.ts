@@ -10,6 +10,7 @@ import {
   ensureCandidatePipelineColumns,
   ensureLokatsiyaBotSchema,
   ensureStaffNeedRequestsSchema,
+  ensurePharmacistApplySchema,
   ensureZonePresenceSchema,
 } from "./lib/ensure-schema";
 
@@ -28,6 +29,9 @@ if (process.env.VERCEL === "1" || process.env.VERCEL === "true") {
   });
   void ensureStaffNeedRequestsSchema().catch((err) => {
     logger.warn({ err }, "Staff need requests schema ensure failed (non-blocking)");
+  });
+  void ensurePharmacistApplySchema().catch((err) => {
+    logger.warn({ err }, "Pharmacist apply schema ensure failed (non-blocking)");
   });
   void ensureZonePresenceSchema().catch((err) => {
     logger.warn({ err }, "Zone presence schema ensure failed (non-blocking)");
@@ -52,6 +56,9 @@ if (process.env.VERCEL === "1" || process.env.VERCEL === "true") {
   });
   void ensureStaffNeedRequestsSchema().catch((err) => {
     logger.warn({ err }, "Staff need requests schema ensure failed (non-blocking)");
+  });
+  void ensurePharmacistApplySchema().catch((err) => {
+    logger.warn({ err }, "Pharmacist apply schema ensure failed (non-blocking)");
   });
 }
 

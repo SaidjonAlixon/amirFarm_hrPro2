@@ -1,0 +1,200 @@
+export const CONSENT_VERSION = "2026-11-v1";
+
+export const CONSENT_TEXT = `Men kiritgan barcha ma’lumotlar to‘g‘ri ekanligini tasdiqlayman. Shaxsiy ma’lumotlarimni AMIR Pharmacy tomonidan ishga qabul qilish jarayonida qayta ishlashga rozilik bildiraman. Zarur tekshiruvlar haqida xabardorman. Ma’lumotlar faqat ishga olish maqsadida ishlatiladi.`;
+
+export const SKILL_LEVELS = ["Bilmayman", "Boshlang‘ich", "O‘rta", "Yaxshi", "Yuqori"] as const;
+
+export const PROFESSIONAL_QUESTIONS = [
+  { q: "Qaysi dori guruhlarini yaxshi bilasiz?", required: true },
+  { q: "Retsept asosida beriladigan dori vositalari bilan ishlash tajribangiz qanday?", required: true },
+  { q: "Retseptdagi yozuv yoki ma’lumot tushunarsiz bo‘lsa nima qilasiz?", required: false },
+  { q: "Dori vositalarining yaroqlilik muddatini qanday nazorat qilasiz?", required: false },
+  { q: "Saqlash harorati talab qilinadigan dorilar bilan qanday ishlaysiz?", required: false },
+  { q: "Sovuq zanjir talab qilinadigan preparatlarni saqlashda nimalarga e’tibor berasiz?", required: false },
+  { q: "Dori vositasining yaroqlilik muddati tugayotganini aniqlasangiz nima qilasiz?", required: false },
+  { q: "Xaridorga dori vositasidan foydalanish bo‘yicha ma’lumotni qanday tushuntirasiz?", required: false },
+  { q: "Shifokor retsepti talab qilinadigan dori so‘ralsa qanday yo‘l tutasiz?", required: true },
+  { q: "Dori vositasining qarshi ko‘rsatmalari yoki o‘zaro ta’siri haqida savol berilsa nima qilasiz?", required: false },
+  { q: "Xaridor antibiotikni retseptsiz talab qilsa nima qilasiz?", required: true },
+  { q: "Xaridor bolasi uchun dori so‘rasa, qanday ma’lumotlarni aniqlashtirasiz?", required: false },
+  { q: "Xaridor homiladorlik yoki surunkali kasallik holatida dori tavsiyasini so‘rasa qanday yo‘l tutasiz?", required: false },
+  { q: "Xaridorning shikoyati dori nojo‘ya ta’siriga o‘xshasa nima qilasiz?", required: false },
+  { q: "Qaysi vaziyatlarda xaridorni shifokorga yo‘naltirish kerak?", required: false },
+  { q: "Soxta, shubhali yoki shikastlangan qadoqdagi dori aniqlansa nima qilasiz?", required: false },
+  { q: "Dorilarni inventarizatsiya qilishda qanday qatnashgansiz?", required: false },
+  { q: "Ombor va savdo zaxiralarini nazorat qilish tajribangiz bormi?", required: false },
+  { q: "Kassa va to‘lov tizimlarida ishlaganmisiz?", required: false },
+  { q: "Dorixonada ishlatgan dasturlaringiz qaysilar?", required: true },
+  { q: "Dorixona ichki tartib-qoidalariga rioya qilish deganda nimani tushunasiz?", required: false },
+  { q: "Bilmagan doringiz haqida ma’lumotni qanday tekshirasiz?", required: false },
+] as const;
+
+export const SITUATIONAL_QUESTIONS = [
+  { q: "Bir vaqtning o‘zida bir nechta xaridor kutmoqda. Ishni qanday tashkil qilasiz?", required: true },
+  { q: "Xaridor siz bilan baland ovozda gaplashmoqda va norozilik bildirmoqda. Nima qilasiz?", required: true },
+  { q: "Xaridor talab qilayotgan dori mavjud emas. Qanday yechim taklif qilasiz?", required: true },
+  { q: "Xaridor arzonroq muqobil dori so‘rayapti. Qanday yo‘l tutasiz?", required: false },
+  { q: "Hamkasbingiz belgilangan tartibga zid ish qilayotganini ko‘rsangiz nima qilasiz?", required: false },
+  { q: "Kun oxirida kassada kamomad chiqdi. Qanday harakat qilasiz?", required: false },
+  { q: "Dori qadoqlari shikastlanganini ko‘rdingiz. Nima qilasiz?", required: false },
+  { q: "Xaridor sizga pul yoki sovg‘a taklif qildi. Qanday javob berasiz?", required: false },
+  { q: "Sizdan bilmagan dori haqida darhol javob berish so‘raldi. Nima qilasiz?", required: false },
+  { q: "Rahbar bergan topshiriqni belgilangan vaqt ichida tugata olmasligingizni bildingiz. Qanday yo‘l tutasiz?", required: false },
+  { q: "Xato narx yoki noto‘g‘ri mahsulot sotilganini aniqladingiz. Nima qilasiz?", required: false },
+  { q: "Xaridor dori vositasidan foydalangandan keyin noxush holat yuz berganini aytdi. Qanday harakat qilasiz?", required: false },
+] as const;
+
+export const ATTITUDE_QUESTIONS = [
+  { q: "Nima uchun farmatsevt kasbini tanlagansiz?", required: true },
+  { q: "Sizni nima uchun ishga olishimiz kerak?", required: true },
+  { q: "Sizning eng kuchli kasbiy jihatlaringiz qaysilar?", required: false },
+  { q: "Qaysi jihatlaringizni yaxshilashni xohlaysiz?", required: false },
+  { q: "Mas’uliyatli xodim deganda nimani tushunasiz?", required: false },
+  { q: "Ishga o‘z vaqtida kelish nimani anglatadi?", required: true },
+  { q: "Jamoa bilan ishlashni qanday tushunasiz?", required: false },
+  { q: "Tanqid yoki rahbarning fikr-mulohazasini qanday qabul qilasiz?", required: false },
+  { q: "Ish vaqtida shaxsiy telefon va ijtimoiy tarmoqlardan foydalanishga qanday qaraysiz?", required: false },
+  { q: "Yangi bilimlarni o‘rganishga tayyormisiz?", required: false },
+  { q: "Ichki trening va kasbiy rivojlanish mashg‘ulotlarida qatnasha olasizmi?", required: false },
+  { q: "Xatoga yo‘l qo‘ysangiz qanday harakat qilasiz?", required: false },
+  { q: "Ishdagi stressli vaziyatlarni qanday boshqarasiz?", required: false },
+  { q: "Besh yil ichida kasbiy jihatdan qayerga erishmoqchisiz?", required: false },
+  { q: "O‘zingiz haqingizda qo‘shimcha ma’lumot bering.", required: false },
+] as const;
+
+export const STEPS = [
+  { id: 1, title: "Shaxsiy" },
+  { id: 2, title: "Ta’lim" },
+  { id: 3, title: "Tajriba" },
+  { id: 4, title: "Sharoit" },
+  { id: 5, title: "Kasbiy" },
+  { id: 6, title: "Vaziyat" },
+  { id: 7, title: "Munosabat" },
+  { id: 8, title: "Tillar" },
+  { id: 9, title: "Rozilik" },
+] as const;
+
+export type AnketaState = {
+  personal: {
+    fullName: string;
+    birthDate: string;
+    gender: string;
+    birthCountry: string;
+    birthRegion: string;
+    birthCity: string;
+    permanentAddress: string;
+    currentAddress: string;
+    phone: string;
+    phoneAlt: string;
+    telegram: string;
+    email: string;
+    consentPersonal: boolean;
+  };
+  educations: Array<{
+    level: string;
+    school: string;
+    specialty: string;
+    startYear: string;
+    endYear: string;
+    hasDiploma: boolean;
+    pharmacyRelated: boolean;
+    studyingNow: boolean;
+    certificates: string;
+  }>;
+  noExperience: boolean;
+  experiences: Array<{
+    company: string;
+    position: string;
+    startDate: string;
+    endDate: string;
+    duties: string;
+    leaveReason: string;
+    salary: string;
+    referee: string;
+    refereePhone: string;
+    contactOk: boolean;
+  }>;
+  pharmacyExperienceYears: string;
+  pharmacySoftware: string;
+  conditions: {
+    desiredPosition: string;
+    branches: string;
+    shifts: string;
+    nightShift: string;
+    weekendWork: string;
+    startDate: string;
+    expectedSalary: string;
+    employmentType: string;
+    travelOk: string;
+    overtimeOk: string;
+    commuteOk: string;
+    transferOk: string;
+    longTerm: string;
+    whyUs: string;
+  };
+  professionalAnswers: Record<string, string>;
+  situationalAnswers: Record<string, string>;
+  attitudeAnswers: Record<string, string>;
+  languages: { uz: string; ru: string; en: string; other: string };
+  skills: { word: string; excel: string; pharmacySoft: string; cashSoft: string; other: string };
+  consent: { dataAccurate: boolean; dataProcessing: boolean; version?: string; at?: string };
+};
+
+export function emptyAnketa(): AnketaState {
+  return {
+    personal: {
+      fullName: "",
+      birthDate: "",
+      gender: "",
+      birthCountry: "O‘zbekiston",
+      birthRegion: "",
+      birthCity: "",
+      permanentAddress: "",
+      currentAddress: "",
+      phone: "",
+      phoneAlt: "",
+      telegram: "",
+      email: "",
+      consentPersonal: false,
+    },
+    educations: [
+      {
+        level: "",
+        school: "",
+        specialty: "",
+        startYear: "",
+        endYear: "",
+        hasDiploma: true,
+        pharmacyRelated: true,
+        studyingNow: false,
+        certificates: "",
+      },
+    ],
+    noExperience: false,
+    experiences: [],
+    pharmacyExperienceYears: "",
+    pharmacySoftware: "",
+    conditions: {
+      desiredPosition: "Farmasevt",
+      branches: "",
+      shifts: "",
+      nightShift: "",
+      weekendWork: "",
+      startDate: "",
+      expectedSalary: "",
+      employmentType: "To‘liq stavka",
+      travelOk: "",
+      overtimeOk: "",
+      commuteOk: "",
+      transferOk: "",
+      longTerm: "",
+      whyUs: "",
+    },
+    professionalAnswers: {},
+    situationalAnswers: {},
+    attitudeAnswers: {},
+    languages: { uz: "", ru: "", en: "", other: "" },
+    skills: { word: "", excel: "", pharmacySoft: "", cashSoft: "", other: "" },
+    consent: { dataAccurate: false, dataProcessing: false },
+  };
+}

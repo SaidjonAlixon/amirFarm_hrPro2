@@ -10,6 +10,7 @@ export * from "./notifications";
 export * from "./tasks";
 export * from "./staffing";
 export * from "./staff-need-requests";
+export * from "./pharmacist-apply";
 export * from "./branch-needs";
 export * from "./branch-audits";
 export * from "./coordinator-visits";

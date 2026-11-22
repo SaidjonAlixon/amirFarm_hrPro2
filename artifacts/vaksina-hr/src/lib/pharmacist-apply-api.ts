@@ -1,0 +1,135 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+async function json<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: "include",
+    ...init,
+    headers: {
+      Accept: "application/json",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(init?.headers || {}),
+    },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body?.error || "Xatolik");
+  return body as T;
+}
+
+export function usePharmacistAnalytics(enabled = true) {
+  return useQuery({
+    queryKey: ["pharmacist-apply-analytics"],
+    enabled,
+    queryFn: () => json<{ invites: Record<string, number>; applications: Record<string, number> }>("/api/pharmacist-apply/analytics"),
+  });
+}
+
+export function usePharmacistSettings() {
+  return useQuery({
+    queryKey: ["pharmacist-apply-settings"],
+    queryFn: () =>
+      json<{
+        botTokenSet: boolean;
+        botTokenMasked: string;
+        groupChatId: string;
+        publicBaseUrl: string;
+      }>("/api/pharmacist-apply/settings"),
+  });
+}
+
+export function useSavePharmacistSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { botToken?: string; groupChatId?: string; publicBaseUrl?: string }) =>
+      json("/api/pharmacist-apply/settings", { method: "PUT", body: JSON.stringify(body) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-settings"] });
+    },
+  });
+}
+
+export function usePharmacistApplications(params?: { status?: string; q?: string }) {
+  const qs = new URLSearchParams();
+  if (params?.status) qs.set("status", params.status);
+  if (params?.q) qs.set("q", params.q);
+  const q = qs.toString();
+  return useQuery({
+    queryKey: ["pharmacist-apply-apps", params?.status || "", params?.q || ""],
+    queryFn: () =>
+      json<{ items: Array<Record<string, unknown>> }>(`/api/pharmacist-apply/applications${q ? `?${q}` : ""}`),
+  });
+}
+
+export function useCreatePharmacistInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      json<{
+        ok: boolean;
+        url: string;
+        token: string;
+        applicationNo: string;
+        expiresAt: string;
+      }>("/api/pharmacist-apply/invites", { method: "POST", body: "{}" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-analytics"] });
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-apps"] });
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-invites"] });
+    },
+  });
+}
+
+export function usePharmacistInvites() {
+  return useQuery({
+    queryKey: ["pharmacist-apply-invites"],
+    queryFn: () => json<{ items: Array<Record<string, unknown>> }>("/api/pharmacist-apply/invites"),
+  });
+}
+
+export function usePharmacistApplication(id: number | null) {
+  return useQuery({
+    queryKey: ["pharmacist-apply-app", id],
+    enabled: Boolean(id),
+    queryFn: () => json<Record<string, unknown>>(`/api/pharmacist-apply/applications/${id}`),
+  });
+}
+
+export function usePatchPharmacistStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { id: number; status: string; note?: string }) =>
+      json(`/api/pharmacist-apply/applications/${body.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: body.status, note: body.note }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-apps"] });
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-analytics"] });
+    },
+  });
+}
+
+/** Public (no credentials required for cookie, still send for CORS) */
+export async function publicGetAriza(token: string) {
+  return json<Record<string, unknown>>(`/api/public/ariza/${encodeURIComponent(token)}`);
+}
+
+export async function publicSaveDraft(token: string, anketa: unknown, currentStep: number) {
+  return json(`/api/public/ariza/${encodeURIComponent(token)}/draft`, {
+    method: "PUT",
+    body: JSON.stringify({ anketa, currentStep }),
+  });
+}
+
+export async function publicUploadPhoto(token: string, dataUrl: string, faceOk: boolean) {
+  return json(`/api/public/ariza/${encodeURIComponent(token)}/photo`, {
+    method: "POST",
+    body: JSON.stringify({ dataUrl, faceOk }),
+  });
+}
+
+export async function publicSubmitAriza(token: string, anketa: unknown) {
+  return json<{ ok: boolean; applicationNo: string; message: string; tgOk?: boolean }>(
+    `/api/public/ariza/${encodeURIComponent(token)}/submit`,
+    { method: "POST", body: JSON.stringify({ anketa }) },
+  );
+}

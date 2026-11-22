@@ -1,0 +1,580 @@
+import { Router, type IRouter } from "express";
+import { desc, eq } from "drizzle-orm";
+import {
+  db,
+  pharmacistApplyInvitesTable,
+  pharmacistApplicationsTable,
+  pharmacistApplicationEventsTable,
+} from "@workspace/db";
+import { requireAuth, type AuthRequest } from "../middlewares/auth";
+import { storeUploadBuffer, readLocalUpload, readBlobUpload } from "../lib/blob-storage";
+import { buildPharmacistApplicationPdf } from "../lib/pharmacist-apply-pdf";
+import { sendDocumentWithToken } from "../lib/pharmacist-apply-tg";
+import {
+  addAppEvent,
+  analyticsSummary,
+  canManagePharmacistApply,
+  createInvite,
+  expireOpenInvites,
+  findInviteByRawToken,
+  getApplicationByInviteId,
+  getApplySettings,
+  inviteIsUsable,
+  resolvePublicBase,
+  upsertApplySettings,
+  validateAnketaForSubmit,
+} from "../lib/pharmacist-apply-core";
+
+const router: IRouter = Router();
+
+function deny(role: string | undefined, res: { status(c: number): { json(b: unknown): void } }) {
+  if (!canManagePharmacistApply(role)) {
+    res.status(403).json({ error: "Faqat HR va admin uchun" });
+    return true;
+  }
+  return false;
+}
+
+function maskToken(t: string | null | undefined) {
+  if (!t) return "";
+  if (t.length < 10) return "••••••••";
+  return `${t.slice(0, 4)}••••••••${t.slice(-4)}`;
+}
+
+router.get("/pharmacist-apply/settings", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const s = await getApplySettings();
+    res.json({
+      botTokenSet: Boolean(s?.botToken),
+      botTokenMasked: maskToken(s?.botToken),
+      groupChatId: s?.groupChatId || "",
+      publicBaseUrl: s?.publicBaseUrl || resolvePublicBase(null),
+    });
+  } catch (err) {
+    console.error("GET pharmacist-apply/settings", err);
+    res.status(500).json({ error: "Sozlamalar yuklanmadi" });
+  }
+});
+
+router.put("/pharmacist-apply/settings", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const s = await upsertApplySettings({
+      botToken: req.body?.botToken,
+      groupChatId: req.body?.groupChatId,
+      publicBaseUrl: req.body?.publicBaseUrl,
+      userId: req.userId,
+    });
+    res.json({
+      ok: true,
+      botTokenSet: Boolean(s?.botToken),
+      botTokenMasked: maskToken(s?.botToken),
+      groupChatId: s?.groupChatId || "",
+      publicBaseUrl: s?.publicBaseUrl || resolvePublicBase(null),
+    });
+  } catch (err) {
+    console.error("PUT pharmacist-apply/settings", err);
+    res.status(500).json({ error: "Sozlamalar saqlanmadi" });
+  }
+});
+
+router.get("/pharmacist-apply/analytics", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    res.json(await analyticsSummary());
+  } catch (err) {
+    console.error("GET pharmacist-apply/analytics", err);
+    res.status(500).json({ error: "Analitika yuklanmadi" });
+  }
+});
+
+router.post("/pharmacist-apply/invites", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const created = await createInvite({ source: "platform", createdById: req.userId });
+    res.json({
+      ok: true,
+      inviteId: created.invite.id,
+      applicationId: created.application.id,
+      applicationNo: created.application.applicationNo,
+      url: created.url,
+      token: created.token,
+      expiresAt: created.expiresAt.toISOString(),
+    });
+  } catch (err) {
+    console.error("POST pharmacist-apply/invites", err);
+    res.status(500).json({ error: "Link yaratilmadi" });
+  }
+});
+
+router.get("/pharmacist-apply/invites", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    await expireOpenInvites();
+    const rows = await db
+      .select({
+        id: pharmacistApplyInvitesTable.id,
+        status: pharmacistApplyInvitesTable.status,
+        source: pharmacistApplyInvitesTable.source,
+        tokenPrefix: pharmacistApplyInvitesTable.tokenPrefix,
+        expiresAt: pharmacistApplyInvitesTable.expiresAt,
+        createdAt: pharmacistApplyInvitesTable.createdAt,
+        usedAt: pharmacistApplyInvitesTable.usedAt,
+        applicationId: pharmacistApplicationsTable.id,
+        applicationNo: pharmacistApplicationsTable.applicationNo,
+        appStatus: pharmacistApplicationsTable.status,
+        fullName: pharmacistApplicationsTable.fullName,
+      })
+      .from(pharmacistApplyInvitesTable)
+      .leftJoin(
+        pharmacistApplicationsTable,
+        eq(pharmacistApplicationsTable.inviteId, pharmacistApplyInvitesTable.id),
+      )
+      .orderBy(desc(pharmacistApplyInvitesTable.id))
+      .limit(200);
+    res.json({ items: rows });
+  } catch (err) {
+    console.error("GET pharmacist-apply/invites", err);
+    res.status(500).json({ error: "Linklar yuklanmadi" });
+  }
+});
+
+router.get("/pharmacist-apply/applications", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const status = String(req.query.status || "").trim();
+    const q = String(req.query.q || "").trim();
+
+    const all = await db
+      .select({
+        id: pharmacistApplicationsTable.id,
+        applicationNo: pharmacistApplicationsTable.applicationNo,
+        status: pharmacistApplicationsTable.status,
+        fullName: pharmacistApplicationsTable.fullName,
+        phone: pharmacistApplicationsTable.phone,
+        faceOk: pharmacistApplicationsTable.faceOk,
+        currentStep: pharmacistApplicationsTable.currentStep,
+        openedAt: pharmacistApplicationsTable.openedAt,
+        submittedAt: pharmacistApplicationsTable.submittedAt,
+        viewedAt: pharmacistApplicationsTable.viewedAt,
+        createdAt: pharmacistApplicationsTable.createdAt,
+        inviteStatus: pharmacistApplyInvitesTable.status,
+        expiresAt: pharmacistApplyInvitesTable.expiresAt,
+      })
+      .from(pharmacistApplicationsTable)
+      .leftJoin(
+        pharmacistApplyInvitesTable,
+        eq(pharmacistApplyInvitesTable.id, pharmacistApplicationsTable.inviteId),
+      )
+      .orderBy(desc(pharmacistApplicationsTable.id))
+      .limit(300);
+    const filtered = all.filter((row) => {
+      if (status && row.status !== status) return false;
+      if (!q) return true;
+      const hay = `${row.fullName || ""} ${row.phone || ""} ${row.applicationNo}`.toLowerCase();
+      return hay.includes(q.toLowerCase());
+    });
+    res.json({ items: filtered });
+  } catch (err) {
+    console.error("GET pharmacist-apply/applications", err);
+    res.status(500).json({ error: "Arizalar yuklanmadi" });
+  }
+});
+
+router.get("/pharmacist-apply/applications/:id", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const id = Number(req.params.id);
+    const rows = await db
+      .select()
+      .from(pharmacistApplicationsTable)
+      .where(eq(pharmacistApplicationsTable.id, id))
+      .limit(1);
+    const app = rows[0];
+    if (!app) {
+      res.status(404).json({ error: "Ariza topilmadi" });
+      return;
+    }
+    if (app.status === "submitted") {
+      await db
+        .update(pharmacistApplicationsTable)
+        .set({ status: "viewed", viewedAt: new Date(), viewedById: req.userId ?? null, updatedAt: new Date() })
+        .where(eq(pharmacistApplicationsTable.id, id));
+      await addAppEvent({
+        applicationId: id,
+        fromStatus: "submitted",
+        toStatus: "viewed",
+        actorUserId: req.userId,
+        note: "Admin ochib ko‘rdi",
+      });
+      app.status = "viewed";
+      app.viewedAt = new Date();
+    }
+    const events = await db
+      .select()
+      .from(pharmacistApplicationEventsTable)
+      .where(eq(pharmacistApplicationEventsTable.applicationId, id))
+      .orderBy(desc(pharmacistApplicationEventsTable.id))
+      .limit(50);
+    res.json({
+      ...app,
+      photoData: undefined,
+      hasPhoto: Boolean(app.photoData || app.photoUrl),
+      events,
+    });
+  } catch (err) {
+    console.error("GET pharmacist-apply/applications/:id", err);
+    res.status(500).json({ error: "Ariza yuklanmadi" });
+  }
+});
+
+router.patch("/pharmacist-apply/applications/:id/status", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const id = Number(req.params.id);
+    const toStatus = String(req.body?.status || "").trim();
+    const note = String(req.body?.note || "").trim() || null;
+    const allowed = new Set([
+      "viewed",
+      "reviewing",
+      "interview",
+      "approved",
+      "rejected",
+      "withdrawn",
+      "hired",
+    ]);
+    if (!allowed.has(toStatus)) {
+      res.status(400).json({ error: "Status noto‘g‘ri" });
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(pharmacistApplicationsTable)
+      .where(eq(pharmacistApplicationsTable.id, id))
+      .limit(1);
+    const app = rows[0];
+    if (!app) {
+      res.status(404).json({ error: "Ariza topilmadi" });
+      return;
+    }
+    await db
+      .update(pharmacistApplicationsTable)
+      .set({ status: toStatus, updatedAt: new Date() })
+      .where(eq(pharmacistApplicationsTable.id, id));
+    await addAppEvent({
+      applicationId: id,
+      fromStatus: app.status,
+      toStatus,
+      actorUserId: req.userId,
+      note,
+    });
+    res.json({ ok: true, status: toStatus });
+  } catch (err) {
+    console.error("PATCH pharmacist-apply status", err);
+    res.status(500).json({ error: "Status yangilanmadi" });
+  }
+});
+
+router.get("/pharmacist-apply/applications/:id/pdf", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const id = Number(req.params.id);
+    const rows = await db
+      .select()
+      .from(pharmacistApplicationsTable)
+      .where(eq(pharmacistApplicationsTable.id, id))
+      .limit(1);
+    const app = rows[0];
+    if (!app) {
+      res.status(404).json({ error: "Ariza topilmadi" });
+      return;
+    }
+    let buf: Buffer | null = null;
+    if (app.pdfKey) {
+      if (app.pdfKey.startsWith("tasks/")) {
+        const remote = await readBlobUpload(app.pdfKey);
+        buf = remote?.buffer || null;
+      } else {
+        buf = await readLocalUpload(app.pdfKey);
+      }
+    }
+    if (!buf) {
+      buf = await buildPharmacistApplicationPdf({
+        applicationNo: app.applicationNo,
+        anketa: (app.anketa as Record<string, unknown>) || {},
+        photoDataUrl: app.photoData,
+        submittedAt: app.submittedAt ? app.submittedAt.toISOString() : null,
+      });
+    }
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="${app.applicationNo}.pdf"`);
+    res.send(buf);
+  } catch (err) {
+    console.error("GET pharmacist-apply pdf", err);
+    res.status(500).json({ error: "PDF yuklanmadi" });
+  }
+});
+
+/* ========== PUBLIC ========== */
+
+router.get("/public/ariza/:token", async (req, res) => {
+  try {
+    const raw = String(req.params.token || "");
+    const invite = await findInviteByRawToken(raw);
+    if (!invite) {
+      res.status(404).json({ error: "Link topilmadi" });
+      return;
+    }
+    const usable = inviteIsUsable(invite);
+    const app = await getApplicationByInviteId(invite.id);
+    if (!app) {
+      res.status(404).json({ error: "Ariza topilmadi" });
+      return;
+    }
+    if (app.status === "draft" && usable.ok && !app.openedAt) {
+      await db
+        .update(pharmacistApplicationsTable)
+        .set({ openedAt: new Date(), updatedAt: new Date() })
+        .where(eq(pharmacistApplicationsTable.id, app.id));
+    }
+    if (app.status !== "draft") {
+      res.json({
+        ok: false,
+        closed: true,
+        error: "Anketa allaqachon topshirilgan",
+        applicationNo: app.applicationNo,
+        status: app.status,
+      });
+      return;
+    }
+    if (!usable.ok) {
+      res.status(410).json({ error: usable.error, expired: true });
+      return;
+    }
+    res.json({
+      ok: true,
+      applicationNo: app.applicationNo,
+      currentStep: app.currentStep,
+      anketa: app.anketa || {},
+      faceOk: app.faceOk,
+      hasPhoto: Boolean(app.photoData),
+      expiresAt: invite.expiresAt.toISOString(),
+    });
+  } catch (err) {
+    console.error("GET public/ariza", err);
+    res.status(500).json({ error: "Yuklash xatosi" });
+  }
+});
+
+router.put("/public/ariza/:token/draft", async (req, res) => {
+  try {
+    const invite = await findInviteByRawToken(String(req.params.token || ""));
+    if (!invite) {
+      res.status(404).json({ error: "Link topilmadi" });
+      return;
+    }
+    const usable = inviteIsUsable(invite);
+    if (!usable.ok) {
+      res.status(410).json({ error: usable.error });
+      return;
+    }
+    const app = await getApplicationByInviteId(invite.id);
+    if (!app || app.status !== "draft") {
+      res.status(400).json({ error: "Anketani tahrirlab bo‘lmaydi" });
+      return;
+    }
+    const anketa = (req.body?.anketa && typeof req.body.anketa === "object" ? req.body.anketa : app.anketa) as Record<
+      string,
+      any
+    >;
+    const step = Number(req.body?.currentStep);
+    const personal = anketa?.personal || {};
+    await db
+      .update(pharmacistApplicationsTable)
+      .set({
+        anketa,
+        currentStep: Number.isFinite(step) && step >= 1 && step <= 9 ? step : app.currentStep,
+        fullName: String(personal.fullName || app.fullName || "").trim() || null,
+        phone: String(personal.phone || app.phone || "").trim() || null,
+        updatedAt: new Date(),
+      })
+      .where(eq(pharmacistApplicationsTable.id, app.id));
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("PUT public/ariza/draft", err);
+    res.status(500).json({ error: "Saqlanmadi" });
+  }
+});
+
+router.post("/public/ariza/:token/photo", async (req, res) => {
+  try {
+    const invite = await findInviteByRawToken(String(req.params.token || ""));
+    if (!invite) {
+      res.status(404).json({ error: "Link topilmadi" });
+      return;
+    }
+    const usable = inviteIsUsable(invite);
+    if (!usable.ok) {
+      res.status(410).json({ error: usable.error });
+      return;
+    }
+    const app = await getApplicationByInviteId(invite.id);
+    if (!app || app.status !== "draft") {
+      res.status(400).json({ error: "Rasm yuklab bo‘lmaydi" });
+      return;
+    }
+    const dataUrl = String(req.body?.dataUrl || "");
+    const faceOk = Boolean(req.body?.faceOk);
+    const m = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
+    if (!m) {
+      res.status(400).json({ error: "Rasm formati noto‘g‘ri (JPEG/PNG)" });
+      return;
+    }
+    const buf = Buffer.from(m[2]!, "base64");
+    if (buf.length < 2_000 || buf.length > 4_000_000) {
+      res.status(400).json({ error: "Rasm hajmi mos emas" });
+      return;
+    }
+    if (!faceOk) {
+      res.status(400).json({ error: "Rasmda yuz aniqlanmadi. 3×4 profil rasmini yuklang yoki kameradan oling." });
+      return;
+    }
+    const stored = await storeUploadBuffer({
+      buffer: buf,
+      fileName: `ariza_${app.applicationNo}.${m[1]!.toLowerCase().includes("png") ? "png" : "jpg"}`,
+      mimeType: m[1]!.toLowerCase().includes("png") ? "image/png" : "image/jpeg",
+    });
+    await db
+      .update(pharmacistApplicationsTable)
+      .set({
+        photoData: dataUrl.slice(0, 3_500_000),
+        photoUrl: stored.url,
+        faceOk: true,
+        updatedAt: new Date(),
+      })
+      .where(eq(pharmacistApplicationsTable.id, app.id));
+    res.json({ ok: true, faceOk: true });
+  } catch (err) {
+    console.error("POST public/ariza/photo", err);
+    res.status(500).json({ error: "Rasm saqlanmadi" });
+  }
+});
+
+router.post("/public/ariza/:token/submit", async (req, res) => {
+  try {
+    const invite = await findInviteByRawToken(String(req.params.token || ""));
+    if (!invite) {
+      res.status(404).json({ error: "Link topilmadi" });
+      return;
+    }
+    const usable = inviteIsUsable(invite);
+    if (!usable.ok) {
+      res.status(410).json({ error: usable.error });
+      return;
+    }
+    const app = await getApplicationByInviteId(invite.id);
+    if (!app || app.status !== "draft") {
+      res.status(400).json({ error: "Anketa allaqachon topshirilgan" });
+      return;
+    }
+
+    const anketa = (
+      req.body?.anketa && typeof req.body.anketa === "object" ? req.body.anketa : app.anketa
+    ) as Record<string, any>;
+    const consent = {
+      ...(anketa.consent || {}),
+      version: "2026-11-v1",
+      at: new Date().toISOString(),
+      dataAccurate: Boolean(anketa?.consent?.dataAccurate),
+      dataProcessing: Boolean(anketa?.consent?.dataProcessing || anketa?.personal?.consentPersonal),
+    };
+    anketa.consent = consent;
+
+    const errors = validateAnketaForSubmit(anketa, app.faceOk, Boolean(app.photoData));
+    if (errors.length) {
+      res.status(400).json({ error: errors[0], errors });
+      return;
+    }
+
+    const personal = anketa.personal || {};
+    const submittedAt = new Date();
+    const pdf = await buildPharmacistApplicationPdf({
+      applicationNo: app.applicationNo,
+      anketa,
+      photoDataUrl: app.photoData,
+      submittedAt: submittedAt.toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent" }),
+    });
+    const stored = await storeUploadBuffer({
+      buffer: pdf,
+      fileName: `${app.applicationNo}.pdf`,
+      mimeType: "application/pdf",
+    });
+
+    await db
+      .update(pharmacistApplicationsTable)
+      .set({
+        anketa,
+        status: "submitted",
+        fullName: String(personal.fullName || "").trim() || app.fullName,
+        phone: String(personal.phone || "").trim() || app.phone,
+        pdfKey: stored.key,
+        pdfUrl: stored.url,
+        submittedAt,
+        currentStep: 9,
+        updatedAt: new Date(),
+      })
+      .where(eq(pharmacistApplicationsTable.id, app.id));
+
+    await db
+      .update(pharmacistApplyInvitesTable)
+      .set({ status: "used", usedAt: submittedAt, updatedAt: new Date() })
+      .where(eq(pharmacistApplyInvitesTable.id, invite.id));
+
+    await addAppEvent({
+      applicationId: app.id,
+      fromStatus: "draft",
+      toStatus: "submitted",
+      note: "Nomzod anketani topshirdi",
+    });
+
+    let tgOk = false;
+    let tgError: string | null = null;
+    try {
+      const settings = await getApplySettings();
+      if (settings?.botToken && settings.groupChatId) {
+        const base = resolvePublicBase(settings.publicBaseUrl);
+        await sendDocumentWithToken(settings.botToken, settings.groupChatId, pdf, `${app.applicationNo}.pdf`, {
+          mimeType: "application/pdf",
+          caption: `Yangi farmasevt anketasi\n${personal.fullName || "—"}\nTel: ${personal.phone || "—"}\n№ ${app.applicationNo}\n${base}/xodim-kerak`,
+        });
+        tgOk = true;
+      } else {
+        tgError = "Telegram sozlanmagan (token yoki guruh ID)";
+      }
+    } catch (e) {
+      tgError = e instanceof Error ? e.message : "Telegram xato";
+    }
+    await db
+      .update(pharmacistApplicationsTable)
+      .set({
+        tgSentAt: tgOk ? new Date() : null,
+        tgError,
+        updatedAt: new Date(),
+      })
+      .where(eq(pharmacistApplicationsTable.id, app.id));
+
+    res.json({
+      ok: true,
+      applicationNo: app.applicationNo,
+      tgOk,
+      tgError,
+      message: "Anketa qabul qilindi. Rahmat!",
+    });
+  } catch (err) {
+    console.error("POST public/ariza/submit", err);
+    res.status(500).json({ error: "Topshirishda xatolik" });
+  }
+});
+
+export default router;

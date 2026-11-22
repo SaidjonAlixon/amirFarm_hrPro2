@@ -8,6 +8,7 @@ import { startCoordinatorPresenceJob } from "./jobs/coordinator-presence";
 import { startReviziyaAlertJob } from "./jobs/reviziya-alerts";
 import { startNotifTestJob } from "./jobs/notif-test";
 import { startFilialBotPollingJob } from "./jobs/filial-bot-polling";
+import { startPharmacistApplyBotPolling } from "./jobs/pharmacist-apply-bot-polling";
 import { startFilialRecruiterMonitorJob } from "./jobs/filial-recruiter-monitor";
 import { startJavobOlishEscalateJob } from "./jobs/javob-olish-escalate";
 import { startOpsTicketEscalateJob } from "./jobs/ops-ticket-escalate";
@@ -42,6 +43,7 @@ if (!isVercel) {
     logger.info({ port }, "Server listening");
     // Lokatsiya boti faqat so‘rovga javob beradi — fon ishlari o‘chiq bo‘lsa ham ishlaydi
     startFilialBotPollingJob();
+    startPharmacistApplyBotPolling();
     // Sinov serveri (prod bazaning nusxasi) haqiqiy xodimlarga eslatma yubormasin
     if (process.env.BACKGROUND_JOBS === "0") {
       logger.warn("BACKGROUND_JOBS=0 — fon ishlari o‘chirilgan");

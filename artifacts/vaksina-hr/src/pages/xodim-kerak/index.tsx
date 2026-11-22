@@ -54,8 +54,10 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { PharmacistApplyPanel } from "./PharmacistApplyPanel";
+import { usePharmacistAnalytics } from "../../lib/pharmacist-apply-api";
 
-type TabId = "searching" | "found" | "rejected";
+type TabId = "searching" | "found" | "rejected" | "ariza";
 
 function fmtDt(iso: string | null | undefined) {
   if (!iso) return "—";
@@ -428,7 +430,8 @@ export default function XodimKerakPage() {
     isRecruiter ||
     isHrManager(user?.role);
 
-  const [tab, setTab] = useState<TabId>("searching");
+  const [tab, setTab] = useState<TabId>(isHr ? "ariza" : "searching");
+  const applyAnalytics = usePharmacistAnalytics(isHr);
 
   const { data: branches = [], isLoading: loadingBranches } = useStaffNeedBranches(isCoord);
   const { data: searching = [], isLoading: loadingSearch } = useStaffNeeds("open", {
@@ -464,6 +467,7 @@ export default function XodimKerakPage() {
   const [note, setNote] = useState("");
 
   const list = useMemo(() => {
+    if (tab === "ariza") return [];
     if (tab === "found") return found;
     if (tab === "rejected") return rejected;
     return searching.filter((n) =>
@@ -472,7 +476,13 @@ export default function XodimKerakPage() {
   }, [tab, searching, found, rejected]);
 
   const loading =
-    tab === "searching" ? loadingSearch : tab === "found" ? loadingFound : loadingRejected;
+    tab === "ariza"
+      ? false
+      : tab === "searching"
+        ? loadingSearch
+        : tab === "found"
+          ? loadingFound
+          : loadingRejected;
 
   const busy =
     createMut.isPending ||
@@ -482,6 +492,15 @@ export default function XodimKerakPage() {
     deleteMut.isPending;
 
   const tabs: { id: TabId; label: string; count: number }[] = [
+    ...(isHr
+      ? [
+          {
+            id: "ariza" as const,
+            label: "Farmasevt arizalar",
+            count: Number(applyAnalytics.data?.applications?.submitted || 0) + Number(applyAnalytics.data?.applications?.viewed || 0),
+          },
+        ]
+      : []),
     {
       id: "searching",
       label: "Qidirilmoqda",
@@ -668,7 +687,9 @@ export default function XodimKerakPage() {
       </div>
 
       <section className="space-y-3">
-        {loading ? (
+        {tab === "ariza" && isHr ? (
+          <PharmacistApplyPanel />
+        ) : loading ? (
           <div className="space-y-3">
             <Skeleton className="h-40 w-full rounded-2xl" />
             <Skeleton className="h-32 w-full rounded-2xl" />

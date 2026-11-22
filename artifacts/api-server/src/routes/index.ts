@@ -65,6 +65,7 @@ import publicFilialMapRouter from "./public-filial-map";
 import disciplineRouter from "./discipline";
 import explanationLettersRouter from "./explanation-letters";
 import savdoPlanRouter from "./savdo-plan";
+import pharmacistApplyRouter from "./pharmacist-apply";
 
 const router: IRouter = Router();
 
@@ -119,6 +120,7 @@ router.use(departmentsRouter);
 router.use(usersRouter);
 router.use(staffingRouter);
 router.use(staffNeedsRouter);
+router.use(pharmacistApplyRouter);
 router.use(requestsRouter);
 router.use(vacanciesRouter);
 router.use(candidatesRouter);

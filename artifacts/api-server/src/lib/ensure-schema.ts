@@ -2287,3 +2287,83 @@ export async function ensureRevisionVisitsSchema(): Promise<void> {
     client.release();
   }
 }
+
+const PHARMACIST_APPLY_SQL = `
+CREATE TABLE IF NOT EXISTS pharmacist_apply_settings (
+  id SERIAL PRIMARY KEY,
+  bot_token TEXT,
+  group_chat_id TEXT,
+  public_base_url TEXT,
+  updated_by_id INTEGER,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS pharmacist_apply_invites (
+  id SERIAL PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  token_prefix TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  source TEXT NOT NULL DEFAULT 'platform',
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_by_id INTEGER,
+  created_by_tg_id TEXT,
+  used_at TIMESTAMPTZ,
+  revoked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS pharmacist_apply_invites_status_idx ON pharmacist_apply_invites (status);
+CREATE INDEX IF NOT EXISTS pharmacist_apply_invites_expires_idx ON pharmacist_apply_invites (expires_at);
+
+CREATE TABLE IF NOT EXISTS pharmacist_applications (
+  id SERIAL PRIMARY KEY,
+  invite_id INTEGER NOT NULL,
+  application_no TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'draft',
+  anketa JSONB NOT NULL DEFAULT '{}'::jsonb,
+  full_name TEXT,
+  phone TEXT,
+  photo_url TEXT,
+  photo_data TEXT,
+  face_ok BOOLEAN NOT NULL DEFAULT FALSE,
+  pdf_key TEXT,
+  pdf_url TEXT,
+  current_step INTEGER NOT NULL DEFAULT 1,
+  opened_at TIMESTAMPTZ,
+  submitted_at TIMESTAMPTZ,
+  viewed_at TIMESTAMPTZ,
+  viewed_by_id INTEGER,
+  tg_sent_at TIMESTAMPTZ,
+  tg_error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS pharmacist_applications_status_idx ON pharmacist_applications (status);
+CREATE INDEX IF NOT EXISTS pharmacist_applications_invite_idx ON pharmacist_applications (invite_id);
+CREATE INDEX IF NOT EXISTS pharmacist_applications_phone_idx ON pharmacist_applications (phone);
+
+CREATE TABLE IF NOT EXISTS pharmacist_application_events (
+  id SERIAL PRIMARY KEY,
+  application_id INTEGER NOT NULL,
+  from_status TEXT,
+  to_status TEXT NOT NULL,
+  actor_user_id INTEGER,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS pharmacist_application_events_app_idx ON pharmacist_application_events (application_id);
+`;
+
+export async function ensurePharmacistApplySchema(): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query(PHARMACIST_APPLY_SQL);
+    logger.info("Pharmacist apply schema ensured");
+  } catch (err) {
+    logger.warn({ err }, "Pharmacist apply schema ensure failed");
+    throw err;
+  } finally {
+    client.release();
+  }
+}

@@ -37,6 +37,7 @@ const DarsliklarPage = lazy(() => import('./pages/darsliklar/index'));
 const AtestatsiyaPage = lazy(() => import('./pages/atestatsiya/index'));
 const EhtiyojPage = lazy(() => import('./pages/ehtiyoj/index'));
 const XodimKerakPage = lazy(() => import('./pages/xodim-kerak/index'));
+const ArizaPublicPage = lazy(() => import('./pages/ariza/index'));
 const ChecklistPage = lazy(() => import('./pages/checklist/index'));
 const ChecklistHolatiPage = lazy(() => import('./pages/checklist-holati/index'));
 const OylikPage = lazy(() => import('./pages/oylik/index'));
@@ -151,6 +152,11 @@ function Router() {
       <Route path="/filiallar">
         <Suspense fallback={<PageFallback />}>
           <PublicFilialMapPage />
+        </Suspense>
+      </Route>
+      <Route path="/ariza/:token">
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Yuklanmoqda…</div>}>
+          <ArizaPublicPage />
         </Suspense>
       </Route>
       <Route path="/hisobot/tasdiq/:token">
