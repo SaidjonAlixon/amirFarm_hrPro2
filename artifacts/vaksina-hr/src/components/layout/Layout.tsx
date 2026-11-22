@@ -55,6 +55,7 @@ import {
   Library,
   BadgeCheck,
   FileSignature,
+  Clock3,
 } from 'lucide-react';
 import {
   useLogout,
@@ -83,6 +84,7 @@ import { useI18n, navLabelForPath } from '@/i18n/I18nProvider';
 import { updateMyProfile } from '@/lib/face-id';
 import { VerifiedBadge, VerifiedName } from "@/components/VerifiedBadge";
 import { isHrManager, isHrRole, isHrOversight, hasHrOversightNav, normalizeUserRole, isStajyor, canSeeHrRecruitment, isHrRecruitmentPath, canViewReviziya, canViewEmployees, canViewDavomat, canViewDavomatXatoliklar, canManageSettings, canManageUsers, canViewDistribyutsiya, canViewOmborxona, canViewKochmaAdmin, canViewHolat, canViewChecklistStatus, isDeptHeadRole, isLimitedOfficeStaffRole, isReviziyaRole, userRoleLabel, isDirectorRole, hasFullPlatformAccess, usesDavomatDashboardHome, isSbRole, canManageSmenaFilial, canViewSavdoPlan } from "@/lib/roles";
+import { canViewWorkSchedule } from "@/lib/work-calendar-api";
 import { useTelegramMiniAppChrome } from '@/pages/tg-entry';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -143,7 +145,7 @@ const NAV_SECTIONS: {
     id: 'main',
     label: 'Asosiy',
     icon: Layers,
-    paths: ['/dashboard', '/kirish', '/preboarding', '/darsliklar', '/atestatsiya', '/javob-olish', '/javob-olish/holat', '/tashkiliy-tuzilma', '/savdo-plan', '/oylik', '/tushuntirish-xatim', '/hisobkitob', '/reyting', '/reviziya', '/it'],
+    paths: ['/dashboard', '/kirish', '/preboarding', '/darsliklar', '/atestatsiya', '/javob-olish', '/javob-olish/holat', '/tashkiliy-tuzilma', '/savdo-plan', '/oylik', '/ish-vaqtlari', '/tushuntirish-xatim', '/hisobkitob', '/reyting', '/reviziya', '/it'],
   },
   {
     id: 'attendance',
@@ -207,7 +209,7 @@ const NAV_SECTIONS: {
     id: 'admin',
     label: 'Sozlamalar',
     icon: Settings,
-    paths: ['/admin/users', '/admin/boshatilganlar', '/admin/holat', '/admin/holat/xodim', '/admin/departments', '/admin/kirish-videolar', '/admin/preboarding', '/admin/darsliklar', '/admin/atestatsiya', '/admin/faces', '/admin/smena-sozlamalar', '/admin/davomat-qr', '/admin/test', '/admin/qurilmalar', '/admin/kochma-davomat', '/admin/kochma-xarita', '/admin/kochma-live'],
+    paths: ['/admin/users', '/admin/boshatilganlar', '/admin/holat', '/admin/holat/xodim', '/admin/departments', '/admin/kirish-videolar', '/admin/preboarding', '/admin/darsliklar', '/admin/atestatsiya', '/admin/faces', '/admin/davomat-qr', '/admin/test', '/admin/qurilmalar', '/admin/kochma-davomat', '/admin/kochma-xarita', '/admin/kochma-live'],
   },
 ];
 
@@ -866,7 +868,10 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     if (location.startsWith('/logistika')) {
       setLocation('/dashboard');
     }
-    if (location.startsWith('/admin/smena-sozlamalar') && !canManageSettings(user.role)) {
+    if (location.startsWith('/ish-vaqtlari') && !canViewWorkSchedule(user.role)) {
+      setLocation('/dashboard');
+    }
+    if (location.startsWith('/admin/smena-sozlamalar') && !canViewWorkSchedule(user.role)) {
       setLocation('/dashboard');
     }
     if (location.startsWith('/admin/davomat-qr') && !canManageSettings(user.role)) {
@@ -924,6 +929,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
   const javobHolatNav = { name: 'Javob olish holati', path: '/javob-olish/holat', icon: Eye };
   const davomatQrNav = { name: 'Davomat QR', path: '/davomat-qr', icon: ScanFace };
   const oylikNav = { name: 'Oylik', path: '/oylik', icon: Banknote };
+  const ishVaqtlariNav = { name: 'Ish vaqtlari nazorati', path: '/ish-vaqtlari', icon: Clock3 };
   const txNav = { name: 'Tushuntirish xatlari', path: '/admin/tushuntirish-xatlari', icon: FileSignature };
   const txMyNav = { name: 'Tushuntirish xatim', path: '/tushuntirish-xatim', icon: FileSignature };
   const hisobNav = { name: 'Oylik hisob', path: '/hisobkitob', icon: Calculator };
@@ -1184,6 +1190,12 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     }
     // Alohida /davomat-kochma menyu yo‘q — ruxsat asosiy Davomatda yashirin
     next = next.filter((i) => i.path !== '/davomat-kochma');
+    if (canViewWorkSchedule(role) && !next.some((i) => i.path === '/ish-vaqtlari')) {
+      const oylikIdx = next.findIndex((i) => i.path === '/oylik');
+      const dashIdx = next.findIndex((i) => i.path === '/dashboard');
+      const at = oylikIdx >= 0 ? oylikIdx + 1 : dashIdx >= 0 ? dashIdx + 1 : next.length;
+      next = [...next.slice(0, at), ishVaqtlariNav, ...next.slice(at)];
+    }
     return ensureTaskAnalyticsNav(next);
   }
 
@@ -1214,6 +1226,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     javobHolatNav,
     orgNav,
     oylikNav,
+    ishVaqtlariNav,
     txNav,
     hisobNav,
     reviziyaNav,
@@ -1253,6 +1266,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       { name: 'Nomzodlar', path: '/candidates', icon: Users },
       { name: 'Xodimlar', path: '/employees', icon: Users },
       oylikNav,
+      ishVaqtlariNav,
       txNav,
       hisobNav,
       itNav,
@@ -1277,7 +1291,6 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       { name: "Ko‘chma xarita", path: '/admin/kochma-xarita', icon: Navigation },
       { name: "Jonli kuzatuv", path: '/admin/kochma-live', icon: Radio },
       { name: 'Face ID', path: '/admin/faces', icon: ScanFace },
-      { name: 'Smena sozlamalari', path: '/admin/smena-sozlamalar', icon: AlarmClock },
       { name: 'Davomat QR', path: '/admin/davomat-qr', icon: ScanFace },
       { name: 'Test', path: '/admin/test', icon: Bell },
       { name: 'Hisobot', path: '/admin/holat', icon: BarChart3 },
@@ -1299,6 +1312,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       { name: 'Nomzodlar', path: '/candidates', icon: Users },
       { name: 'Xodimlar', path: '/employees', icon: Users },
       oylikNav,
+      ishVaqtlariNav,
       txNav,
       hisobNav,
       itNav,
@@ -1316,7 +1330,6 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       distribNav,
       omborIshNav,
       { name: 'Face ID', path: '/admin/faces', icon: ScanFace },
-      { name: 'Smena sozlamalari', path: '/admin/smena-sozlamalar', icon: AlarmClock },
       { name: 'Davomat QR', path: '/admin/davomat-qr', icon: ScanFace },
       { name: 'Test', path: '/admin/test', icon: Bell },
       { name: 'Hisobot', path: '/admin/holat', icon: BarChart3 },
@@ -1354,6 +1367,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       { name: 'Arizalar', path: '/requests', icon: FileText },
       { name: 'Xodimlar', path: '/employees', icon: Users },
       hisobNav,
+      ishVaqtlariNav,
       txNav,
       { name: 'Davomat hisobot', path: '/davomat', icon: ClipboardCheck },
       davomatAnalyticsNav,
@@ -1369,7 +1383,6 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       darslikJoylashNav,
       atestatsiyaJoylashNav,
       { name: 'Face ID', path: '/admin/faces', icon: ScanFace },
-      { name: 'Smena sozlamalari', path: '/admin/smena-sozlamalar', icon: AlarmClock },
       { name: 'Davomat QR', path: '/admin/davomat-qr', icon: ScanFace },
       { name: 'Test', path: '/admin/test', icon: Bell },
       { name: 'Ehtiyoj', path: '/ehtiyoj', icon: ClipboardList },
@@ -2496,7 +2509,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
               location.startsWith('/tashkiliy-tuzilma') ||
               location.startsWith('/logistika')
               ? 'overflow-hidden p-0'
-              : location === '/hisobkitob' || location === '/oylik'
+              : location === '/hisobkitob' || location === '/oylik' || location === '/ish-vaqtlari'
                 ? 'overflow-x-hidden overflow-y-auto p-1 sm:p-2'
                 : 'overflow-x-hidden overflow-y-auto p-3 sm:p-6',
           )}
@@ -2512,6 +2525,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
                 location.startsWith('/davomat/xatoliklar') ||
                 (location === '/dashboard' && davomatDashHome) ||
                 location === '/oylik' ||
+                location === '/ish-vaqtlari' ||
                 location === '/hisobkitob' ||
                 location.startsWith('/employees') ||
                 location.startsWith('/eslatmalar') ||

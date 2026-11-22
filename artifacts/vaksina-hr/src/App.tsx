@@ -40,6 +40,7 @@ const XodimKerakPage = lazy(() => import('./pages/xodim-kerak/index'));
 const ChecklistPage = lazy(() => import('./pages/checklist/index'));
 const ChecklistHolatiPage = lazy(() => import('./pages/checklist-holati/index'));
 const OylikPage = lazy(() => import('./pages/oylik/index'));
+const IshVaqtlariPage = lazy(() => import('./pages/ish-vaqtlari/index'));
 const HisobkitobPage = lazy(() => import('./pages/hisobkitob/index'));
 const SavdoPlanPage = lazy(() => import('./pages/savdo-plan/index'));
 const ReviziyaPage = lazy(() => import('./pages/reviziya/index'));
@@ -245,6 +246,7 @@ function Router() {
       <ProtectedRoute path="/checklist" component={ChecklistPage} />
       <ProtectedRoute path="/checklist-holati" component={ChecklistHolatiPage} />
       <ProtectedRoute path="/oylik" component={OylikPage} />
+      <ProtectedRoute path="/ish-vaqtlari" component={IshVaqtlariPage} />
       <ProtectedRoute path="/hisobkitob" component={HisobkitobPage} />
       <ProtectedRoute path="/savdo-plan" component={SavdoPlanPage} />
       <ProtectedRoute path="/reviziya/hujjat/:id" component={ReviziyaDocPage} />
@@ -286,7 +288,7 @@ function Router() {
       <ProtectedRoute path="/admin/atestatsiya" component={AdminAtestatsiyaPage} />
       <ProtectedRoute path="/admin/faces" component={AdminFacesPage} />
       <Route path="/admin/smena-sozlamalar">
-        <Redirect to="/oylik?jadval=1" />
+        <Redirect to="/ish-vaqtlari" />
       </Route>
       <ProtectedRoute path="/admin/davomat-qr" component={AdminDavomatQrPage} />
       <ProtectedRoute path="/admin/test" component={AdminTestPage} />

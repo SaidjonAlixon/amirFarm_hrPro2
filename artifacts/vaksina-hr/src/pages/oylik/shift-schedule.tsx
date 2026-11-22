@@ -1140,54 +1140,70 @@ function SwapsTab({ data, month }: { data: WorkCalendarData; month: string }) {
   );
 }
 
-export function ShiftScheduleDialog({
-  open,
-  onOpenChange,
+export type ScheduleGroup = "all" | "ofis" | "dorixona";
+export type ScheduleMainTab = "smena" | "almashuv";
+
+function filterScopesByGroup(scopes: ScopeSchedule[], group: ScheduleGroup) {
+  if (group === "ofis") return scopes.filter((s) => s.scope === "ofis" || s.scope === "xavfsizlik");
+  if (group === "dorixona") return scopes.filter((s) => s.scope.startsWith("dorixona:"));
+  return scopes;
+}
+
+/** To‘liq smena jadvali paneli — dialog yoki alohida sahifa uchun */
+export function ShiftScheduleWorkspace({
   month,
+  enabled = true,
   initialScope,
   initialTab = "smena",
+  group = "all",
+  onGroupChange,
+  showGroupFilter = false,
+  hideHeader = false,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   month: string;
+  enabled?: boolean;
   initialScope?: string;
-  initialTab?: "smena" | "almashuv";
+  initialTab?: ScheduleMainTab;
+  group?: ScheduleGroup;
+  onGroupChange?: (g: ScheduleGroup) => void;
+  showGroupFilter?: boolean;
+  hideHeader?: boolean;
 }) {
-  const q = useWorkCalendar(month, open);
-  const [tab, setTab] = useState<"smena" | "almashuv">(initialTab);
+  const q = useWorkCalendar(month, enabled);
+  const [tab, setTab] = useState<ScheduleMainTab>(initialTab);
   const [scope, setScope] = useState(initialScope || "dorixona:1");
   useEffect(() => {
-    if (!open) return;
     setTab(initialTab);
+  }, [initialTab]);
+  useEffect(() => {
     if (initialScope) setScope(initialScope);
-  }, [open, initialScope, initialTab]);
+  }, [initialScope]);
 
   const data = q.data;
-  const scopes = data?.scopes ?? [];
+  const scopes = filterScopesByGroup(data?.scopes ?? [], group);
+  useEffect(() => {
+    if (!scopes.length) return;
+    if (!scopes.some((s) => s.scope === scope)) setScope(scopes[0]!.scope);
+  }, [group, scopes, scope]);
+
   const active = scopes.find((s) => s.scope === scope) ?? scopes[0];
   const pendingSwaps = (data?.swaps ?? []).filter((s) => !s.payTo).length;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        hideClose
-        className="flex h-[min(920px,calc(100vh-1.5rem))] w-[min(1240px,calc(100vw-1.5rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
-      >
-        <div className="shrink-0 bg-[#0b3a5c] px-6 py-4 text-white">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <DialogTitle className="text-xl font-semibold tracking-tight text-white">Smenalar ish jadvali</DialogTitle>
-              <p className="mt-1 text-sm text-white/80"><span className="capitalize">{monthLabelUz(month)}</span> · har smenaning ish vaqti, ish va dam kunlari alohida</p>
-            </div>
-            <button type="button" onClick={() => onOpenChange(false)} className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white" aria-label="Yopish">
-              <X className="h-5 w-5" />
-            </button>
+    <div className="flex min-h-0 flex-1 flex-col">
+      {!hideHeader ? (
+        <div className="shrink-0 bg-[#0b3a5c] px-5 py-4 text-white sm:px-6">
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight text-white">Ish vaqtlari nazorati</h1>
+            <p className="mt-1 text-sm text-white/80">
+              <span className="capitalize">{monthLabelUz(month)}</span> · ofis va dorixona smenalari, dam kunlari, kechikish chegarasi
+            </p>
           </div>
-          <div className="mt-3 flex gap-1.5">
+          <div className="mt-3 flex flex-wrap gap-1.5">
             {([
-              { key: "smena", label: "Smenalar", icon: CalendarDays },
-              { key: "almashuv", label: "Almashuvlar", icon: ArrowRightLeft },
-            ] as const).map((t) => (
+              { key: "smena" as const, label: "Smenalar", icon: CalendarDays },
+              { key: "almashuv" as const, label: "Almashuvlar", icon: ArrowRightLeft },
+            ]).map((t) => (
               <button
                 key={t.key}
                 type="button"
@@ -1205,62 +1221,146 @@ export function ShiftScheduleDialog({
               </button>
             ))}
           </div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 dark:bg-slate-900 sm:p-5">
-          {q.isLoading ? (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Yuklanmoqda…</p>
-          ) : q.error ? (
-            <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{(q.error as Error).message}</p>
-          ) : !data ? null : tab === "almashuv" ? (
-            <SwapsTab data={data} month={month} />
-          ) : (
-            <div className="grid gap-4 md:grid-cols-[250px_1fr] lg:grid-cols-[290px_1fr]">
-              <div className="space-y-1.5">
-                {scopes.map((s) => {
-                  const on = active?.scope === s.scope;
-                  return (
-                    <button
-                      key={s.scope}
-                      type="button"
-                      onClick={() => setScope(s.scope)}
-                      className={cn(
-                        "block w-full rounded-xl border px-3 py-2.5 text-left transition",
-                        on ? "border-[#0b3a5c] bg-white shadow-sm ring-1 ring-[#0b3a5c] dark:bg-slate-950" : "border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-slate-950",
-                      )}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-[#0f2744] dark:text-white">{s.label}</span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground"><Users className="h-3 w-3" />{s.staffCount}</span>
-                      </span>
-                      {s.hours ? (
-                        <span className={cn("mt-1 inline-flex items-center gap-1 text-[12px] font-bold tabular-nums", s.scope === "dorixona:orta" ? "text-violet-700 dark:text-violet-300" : "text-[#0b3a5c] dark:text-sky-200")}>
-                          <Clock3 className="h-3 w-3" />
-                          {hoursText(s.hours)}
-                        </span>
-                      ) : s.scope === "xavfsizlik" ? (
-                        <span className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold tabular-nums text-[#0b3a5c] dark:text-sky-200">
-                          <Clock3 className="h-3 w-3" /> 09:00–09:00 (ertasi)
-                        </span>
-                      ) : null}
-                      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{restSummary(s.rule, s.legacy, s.scope)}</span>
-                      <span className="mt-1 flex gap-1 text-[10px] font-bold">
-                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200">{s.month.workDays.length} ish</span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600 dark:bg-white/10 dark:text-slate-300">{s.month.restDays.length} dam</span>
-                        {s.upcoming.length ? <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">yangi jadval</span> : null}
-                      </span>
-                    </button>
-                  );
-                })}
-                <GraceCard data={data} />
-                <div className="flex gap-2 rounded-xl bg-[#0b3a5c]/[0.05] p-3 text-[11px] leading-relaxed text-slate-600 ring-1 ring-[#0b3a5c]/10 dark:bg-white/5 dark:text-slate-300">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0b3a5c] dark:text-sky-200" />
-                  <span>Dam kunida davomatda «Dam kuni» ko‘rinadi, kelmaganlik va kechikish jarimasi yozilmaydi. Xodim o‘zi ishga chiqsa — qo‘shimcha ish, jarimasiz. Oylik ham shu jadval bo‘yicha hisoblanadi.</span>
-                </div>
-              </div>
-              {active ? <ScopeDetail key={active.scope} data={data} schedule={active} month={month} /> : null}
+          {showGroupFilter && tab === "smena" ? (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {(
+                [
+                  { key: "all" as const, label: "Barchasi" },
+                  { key: "ofis" as const, label: "Ofis" },
+                  { key: "dorixona" as const, label: "Dorixona" },
+                ] as const
+              ).map((g) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  onClick={() => onGroupChange?.(g.key)}
+                  className={cn(
+                    "h-8 rounded-full px-3 text-xs font-semibold transition",
+                    group === g.key ? "bg-emerald-400 text-emerald-950" : "bg-white/10 text-white/90 ring-1 ring-white/20 hover:bg-white/20",
+                  )}
+                >
+                  {g.label}
+                </button>
+              ))}
             </div>
-          )}
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 dark:bg-slate-900 sm:p-5">
+        {q.isLoading ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Yuklanmoqda…
+          </p>
+        ) : q.error ? (
+          <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{(q.error as Error).message}</p>
+        ) : !data ? null : tab === "almashuv" ? (
+          <SwapsTab data={data} month={month} />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-[250px_1fr] lg:grid-cols-[290px_1fr]">
+            <div className="space-y-1.5">
+              {scopes.map((s) => {
+                const on = active?.scope === s.scope;
+                return (
+                  <button
+                    key={s.scope}
+                    type="button"
+                    onClick={() => setScope(s.scope)}
+                    className={cn(
+                      "block w-full rounded-xl border px-3 py-2.5 text-left transition",
+                      on
+                        ? "border-[#0b3a5c] bg-white shadow-sm ring-1 ring-[#0b3a5c] dark:bg-slate-950"
+                        : "border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-slate-950",
+                    )}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-[#0f2744] dark:text-white">{s.label}</span>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+                        <Users className="h-3 w-3" />
+                        {s.staffCount}
+                      </span>
+                    </span>
+                    {s.hours ? (
+                      <span
+                        className={cn(
+                          "mt-1 inline-flex items-center gap-1 text-[12px] font-bold tabular-nums",
+                          s.scope === "dorixona:orta" ? "text-violet-700 dark:text-violet-300" : "text-[#0b3a5c] dark:text-sky-200",
+                        )}
+                      >
+                        <Clock3 className="h-3 w-3" />
+                        {hoursText(s.hours)}
+                      </span>
+                    ) : s.scope === "xavfsizlik" ? (
+                      <span className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold tabular-nums text-[#0b3a5c] dark:text-sky-200">
+                        <Clock3 className="h-3 w-3" /> 09:00–09:00 (ertasi)
+                      </span>
+                    ) : null}
+                    <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{restSummary(s.rule, s.legacy, s.scope)}</span>
+                    <span className="mt-1 flex gap-1 text-[10px] font-bold">
+                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200">
+                        {s.month.workDays.length} ish
+                      </span>
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                        {s.month.restDays.length} dam
+                      </span>
+                      {s.upcoming.length ? (
+                        <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">yangi jadval</span>
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+              {data ? <GraceCard data={data} /> : null}
+              <div className="flex gap-2 rounded-xl bg-[#0b3a5c]/[0.05] p-3 text-[11px] leading-relaxed text-slate-600 ring-1 ring-[#0b3a5c]/10 dark:bg-white/5 dark:text-slate-300">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0b3a5c] dark:text-sky-200" />
+                <span>
+                  Ofis va dorixona smenalari alohida. Har smenada ish vaqti, tushlik, haftalik dam va oy kalendarini
+                  o‘zgartiring. Xodimga maxsus vaqt — o‘ngdagi ro‘yxatdan. Dam kunida jarima yozilmaydi.
+                </span>
+              </div>
+            </div>
+            {active ? <ScopeDetail key={active.scope} data={data} schedule={active} month={month} /> : (
+              <p className="rounded-xl border border-dashed border-slate-300 p-6 text-sm text-muted-foreground">
+                Bu guruhda smena yo‘q.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ShiftScheduleDialog({
+  open,
+  onOpenChange,
+  month,
+  initialScope,
+  initialTab = "smena",
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  month: string;
+  initialScope?: string;
+  initialTab?: ScheduleMainTab;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        hideClose
+        className="flex h-[min(920px,calc(100vh-1.5rem))] w-[min(1240px,calc(100vw-1.5rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+      >
+        <DialogTitle className="sr-only">Ish vaqtlari nazorati</DialogTitle>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="absolute right-3 top-3 z-10 rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white"
+            aria-label="Yopish"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <ShiftScheduleWorkspace month={month} enabled={open} initialScope={initialScope} initialTab={initialTab} />
         </div>
       </DialogContent>
     </Dialog>

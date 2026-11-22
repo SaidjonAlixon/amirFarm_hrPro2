@@ -102,6 +102,7 @@ export const NAV_PATH_KEYS: Record<string, string> = {
   "/ehtiyoj": "nav.ehtiyoj",
   "/internships": "nav.internships",
   "/oylik": "nav.oylik",
+  "/ish-vaqtlari": "nav.ishVaqtlari",
   "/hisobkitob": "nav.hisobkitob",
   "/admin/tushuntirish-xatlari": "nav.tushuntirishXatlari",
   "/tushuntirish-xatim": "nav.tushuntirishXatim",
