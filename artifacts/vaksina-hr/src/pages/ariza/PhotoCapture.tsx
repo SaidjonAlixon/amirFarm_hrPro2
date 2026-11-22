@@ -196,6 +196,14 @@ export function PhotoCapture({
         />
       </div>
 
+      {!value && !camOn ? (
+        <div className="flex h-[200px] w-[150px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/60 text-center text-[11px] text-rose-700">
+          3×4 rasm
+          <br />
+          majburiy
+        </div>
+      ) : null}
+
       {camOn ? (
         <div className="relative mx-auto w-full max-w-[240px] overflow-hidden rounded-xl bg-black">
           <video ref={videoRef} playsInline muted className="aspect-[3/4] w-full object-cover" />

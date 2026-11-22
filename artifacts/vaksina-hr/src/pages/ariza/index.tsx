@@ -105,6 +105,10 @@ export default function ArizaPublicPage() {
   };
 
   const goNext = async () => {
+    if (step === 1 && !faceOk) {
+      setBanner("3×4 rasm majburiy — galereyadan yuklang yoki kamera orqali oling.");
+      return;
+    }
     const next = Math.min(9, step + 1);
     await saveDraft(next);
     setStep(next);
