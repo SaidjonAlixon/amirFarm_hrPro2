@@ -194,7 +194,7 @@ function WeekStrip({
   todayWeekday,
   highlight,
 }: {
-  week: Array<{ weekday: number; shiftKey: SlotShiftKey; override: boolean }>;
+  week: Array<{ weekday: number; shiftKey: SlotShiftKey; override: boolean; startHm?: string | null; endHm?: string | null }>;
   todayWeekday?: number;
   highlight?: number[];
 }) {
@@ -204,10 +204,11 @@ function WeekStrip({
         const meta = WEEKDAYS[d.weekday - 1]!;
         const isToday = todayWeekday === d.weekday;
         const isHighlighted = highlight?.includes(d.weekday);
+        const timeHint = d.startHm && d.endHm ? ` · ${d.startHm}–${d.endHm}` : "";
         return (
           <div
             key={d.weekday}
-            title={`${meta.full}: ${SHIFT_SHORT[d.shiftKey]}-smena${d.override ? " (almashtirilgan)" : ""}`}
+            title={`${meta.full}: ${SHIFT_SHORT[d.shiftKey]}-smena${timeHint}${d.override ? " (almashtirilgan)" : ""}`}
             className={cn(
               "flex w-9 flex-col items-center rounded-md py-1 text-[10px] leading-tight",
               SHIFT_TONE[d.shiftKey].cell,
@@ -216,7 +217,7 @@ function WeekStrip({
             )}
           >
             <span className={cn("font-medium opacity-70", isToday && "font-bold underline opacity-100")}>{meta.short}</span>
-            <span className="font-bold">{SHIFT_SHORT[d.shiftKey]}</span>
+            <span className="font-bold">{d.startHm && d.endHm ? "M" : SHIFT_SHORT[d.shiftKey]}</span>
           </div>
         );
       })}
@@ -568,6 +569,9 @@ function ShiftEditorDialog({
   const [baseKey, setBaseKey] = useState<SlotShiftKey | null>(null);
   const [days, setDays] = useState<number[]>([]);
   const [dayShift, setDayShift] = useState<SlotShiftKey | null>(null);
+  const [customOn, setCustomOn] = useState(false);
+  const [customStart, setCustomStart] = useState("09:00");
+  const [customEnd, setCustomEnd] = useState("18:00");
   const [altAnchor, setAltAnchor] = useState<string>("");
 
   const personId = person?.employeeId ?? null;
@@ -575,6 +579,9 @@ function ShiftEditorDialog({
     setBaseKey(person?.baseShiftKey ?? null);
     setDays([]);
     setDayShift(null);
+    setCustomOn(false);
+    setCustomStart("09:00");
+    setCustomEnd("18:00");
     setAltAnchor(person?.altAnchor || today || "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [personId]);
@@ -593,19 +600,27 @@ function ShiftEditorDialog({
   });
 
   const overrideMut = useMutation({
-    mutationFn: (shiftKey: SlotShiftKey | null) =>
-      saveShiftOverride({ employeeId: person!.employeeId, weekdays: days, shiftKey }),
+    mutationFn: (payload: { shiftKey: SlotShiftKey | null; startHm?: string | null; endHm?: string | null }) =>
+      saveShiftOverride({
+        employeeId: person!.employeeId,
+        weekdays: days,
+        shiftKey: payload.shiftKey,
+        startHm: payload.startHm,
+        endHm: payload.endHm,
+      }),
     onSuccess: (res) => {
       notify(res.cleared ? "Kunlar asosiy smenaga qaytarildi ✓" : "Haftalik smena saqlandi ✓", res.message);
       setDays([]);
       setDayShift(null);
+      setCustomOn(false);
       onSaved();
     },
     onError: (e: Error) => notify("Saqlanmadi", e.message, true),
   });
 
   const clearOneMut = useMutation({
-    mutationFn: (weekdays: number[]) => saveShiftOverride({ employeeId: person!.employeeId, weekdays, shiftKey: null }),
+    mutationFn: (weekdays: number[]) =>
+      saveShiftOverride({ employeeId: person!.employeeId, weekdays, shiftKey: null, startHm: null, endHm: null }),
     onSuccess: (res) => {
       notify("Asosiy smenaga qaytarildi ✓", res.message);
       onSaved();
@@ -624,21 +639,29 @@ function ShiftEditorDialog({
 
   const previewWeek = useMemo(() => {
     if (!person) return [];
-    return person.week.map((d) =>
-      days.includes(d.weekday) && dayShift
-        ? { ...d, shiftKey: dayShift, override: dayShift !== person.baseShiftKey }
-        : d,
-    );
-  }, [person, days, dayShift]);
+    const showCustom = customOn && customStart && customEnd;
+    return person.week.map((d) => {
+      if (!days.includes(d.weekday)) return d;
+      if (!dayShift && !showCustom) return d;
+      return {
+        ...d,
+        shiftKey: dayShift || d.shiftKey,
+        override: Boolean(dayShift && dayShift !== person.baseShiftKey) || Boolean(showCustom),
+        startHm: showCustom ? customStart : d.startHm,
+        endHm: showCustom ? customEnd : d.endHm,
+      };
+    });
+  }, [person, days, dayShift, customOn, customStart, customEnd]);
 
   const summary = useMemo(() => {
-    const groups = new Map<SlotShiftKey, number[]>();
+    const groups = new Map<string, { key: SlotShiftKey; wds: number[]; startHm?: string | null; endHm?: string | null }>();
     for (const d of previewWeek) {
-      const list = groups.get(d.shiftKey) || [];
-      list.push(d.weekday);
-      groups.set(d.shiftKey, list);
+      const stamp = `${d.shiftKey}|${d.startHm || ""}|${d.endHm || ""}`;
+      const prev = groups.get(stamp);
+      if (prev) prev.wds.push(d.weekday);
+      else groups.set(stamp, { key: d.shiftKey, wds: [d.weekday], startHm: d.startHm, endHm: d.endHm });
     }
-    return [...groups.entries()];
+    return [...groups.values()];
   }, [previewWeek]);
 
   if (!person) return null;
@@ -647,9 +670,20 @@ function ShiftEditorDialog({
   const altValid = /^\d{4}-\d{2}-\d{2}$/.test(altAnchor);
   const altChanged = altValid && altAnchor !== person.altAnchor;
   const altFrom = today && altValid && altAnchor < today ? today : altAnchor;
+  const customValid = !customOn || (/^\d{2}:\d{2}$/.test(customStart) && /^\d{2}:\d{2}$/.test(customEnd) && customStart !== customEnd);
+  const canSaveOverride = days.length > 0 && (Boolean(dayShift) || customOn) && customValid;
 
   const toggleDay = (d: number) =>
     setDays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort((a, b) => a - b)));
+
+  const saveOverride = () => {
+    if (!canSaveOverride) return;
+    overrideMut.mutate({
+      shiftKey: dayShift,
+      startHm: customOn ? customStart : null,
+      endHm: customOn ? customEnd : null,
+    });
+  };
 
   return (
     <Dialog open={Boolean(person)} onOpenChange={(open) => !open && onClose()}>
@@ -710,8 +744,8 @@ function ShiftEditorDialog({
                 Haftaning ayrim kunlari — boshqa smena
               </h3>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Kun(lar)ni belgilang va smenani tanlang. Faqat shu kunlar o‘zgaradi, qolgan kunlar asosiy smenada qoladi.
-                Har hafta takrorlanadi.
+                Kun(lar)ni belgilang, smena va/yoki maxsus kelish–ketish vaqtini tanlang. Faqat shu kunlar o‘zgaradi,
+                qolgan kunlar asosiy smenada qoladi. Har hafta takrorlanadi.
               </p>
             </div>
 
@@ -731,7 +765,7 @@ function ShiftEditorDialog({
                   >
                     <span className="font-bold">{meta.short}</span>
                     <span className={cn("text-[10px]", on ? "opacity-90" : "text-muted-foreground")}>
-                      hozir {SHIFT_SHORT[d.shiftKey]}
+                      {d.startHm && d.endHm ? `${d.startHm}–${d.endHm}` : `hozir ${SHIFT_SHORT[d.shiftKey]}`}
                       {d.override ? " ⟲" : ""}
                     </span>
                   </button>
@@ -741,16 +775,60 @@ function ShiftEditorDialog({
 
             <ShiftPicker options={options} value={dayShift} onChange={setDayShift} />
 
+            <div className="space-y-2 rounded-xl border border-dashed border-border p-3">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-foreground">
+                <input
+                  type="checkbox"
+                  checked={customOn}
+                  onChange={(e) => setCustomOn(e.target.checked)}
+                  className="h-4 w-4 rounded border-border"
+                />
+                Maxsus kelish–ketish vaqti
+              </label>
+              <p className="text-[11px] text-muted-foreground">
+                Belgilangan kunlarda Keldim/Ketdim va kechikish shu soatlarga qarab hisoblanadi (har hafta).
+              </p>
+              {customOn ? (
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="space-y-1 text-[11px] font-semibold text-foreground">
+                    <span>Kelish</span>
+                    <Input
+                      type="time"
+                      value={customStart}
+                      onChange={(e) => setCustomStart(e.target.value)}
+                      className="h-9 w-[130px] text-xs"
+                    />
+                  </label>
+                  <label className="space-y-1 text-[11px] font-semibold text-foreground">
+                    <span>Ketish</span>
+                    <Input
+                      type="time"
+                      value={customEnd}
+                      onChange={(e) => setCustomEnd(e.target.value)}
+                      className="h-9 w-[130px] text-xs"
+                    />
+                  </label>
+                  {customStart && customEnd && customStart >= customEnd ? (
+                    <p className="pb-2 text-[11px] text-amber-700 dark:text-amber-300">Tungi smena: tugash ertasi kun.</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
             <div className="rounded-xl bg-muted/50 p-3">
               <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
                 <CalendarRange className="h-3.5 w-3.5 text-primary" />
                 Natija (saqlangandan keyin shunday bo‘ladi):
               </p>
-              <WeekStrip week={previewWeek} todayWeekday={todayWeekday} highlight={dayShift ? days : []} />
+              <WeekStrip week={previewWeek} todayWeekday={todayWeekday} highlight={canSaveOverride ? days : []} />
               <ul className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
-                {summary.map(([key, wds]) => (
-                  <li key={key}>
-                    <strong className="text-foreground">{weekdaysText(wds)}</strong> — {shiftText(options, key)}
+                {summary.map((g) => (
+                  <li key={`${g.key}-${g.startHm}-${g.endHm}-${g.wds.join(",")}`}>
+                    <strong className="text-foreground">{weekdaysText(g.wds)}</strong>
+                    {" — "}
+                    {g.startHm && g.endHm
+                      ? `maxsus ${g.startHm}–${g.endHm}${dayShift || g.key !== person.baseShiftKey ? ` · ${shiftText(options, g.key)}` : ""}`
+                      : shiftText(options, g.key)}
                   </li>
                 ))}
               </ul>
@@ -761,13 +839,13 @@ function ShiftEditorDialog({
                 size="sm"
                 variant="outline"
                 disabled={!days.length || busy}
-                onClick={() => overrideMut.mutate(null)}
+                onClick={() => overrideMut.mutate({ shiftKey: null, startHm: null, endHm: null })}
                 title="Tanlangan kunlarni asosiy smenaga qaytarish"
               >
                 <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
                 Tanlangan kunlarni asosiyga qaytarish
               </Button>
-              <Button size="sm" disabled={!days.length || !dayShift || busy} onClick={() => overrideMut.mutate(dayShift)}>
+              <Button size="sm" disabled={!canSaveOverride || busy} onClick={saveOverride}>
                 {overrideMut.isPending ? <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
                 Tanlangan kunlarga saqlash
               </Button>
@@ -777,10 +855,15 @@ function ShiftEditorDialog({
               <div className="space-y-1.5 border-t pt-3">
                 <p className="text-[11px] font-semibold text-foreground">Hozirgi haftalik almashtirishlar:</p>
                 {person.overrides.map((o) => (
-                  <div key={o.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-2.5 py-1.5">
+                  <div key={`${o.id}-${o.weekdays.join("-")}`} className="flex items-center justify-between gap-2 rounded-lg border border-border px-2.5 py-1.5">
                     <span className="flex flex-wrap items-center gap-2 text-xs">
                       <strong>{o.weekdays.map((d) => WEEKDAYS[d - 1]?.full).join(", ")}</strong>
                       <ShiftChip shiftKey={o.shiftKey} options={options} />
+                      {o.startHm && o.endHm ? (
+                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-200">
+                          {o.startHm}–{o.endHm}
+                        </span>
+                      ) : null}
                     </span>
                     <Button
                       size="sm"

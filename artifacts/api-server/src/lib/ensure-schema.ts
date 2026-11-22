@@ -610,12 +610,14 @@ CREATE TABLE IF NOT EXISTS employee_schedule_overrides (
   shift_key TEXT NOT NULL,
   start_hm TEXT NOT NULL,
   end_hm TEXT NOT NULL,
+  weekdays JSONB,
   note TEXT,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_by_id INTEGER,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE employee_schedule_overrides ADD COLUMN IF NOT EXISTS weekdays JSONB;
 CREATE INDEX IF NOT EXISTS employee_schedule_overrides_emp_idx
   ON employee_schedule_overrides (employee_id, active);
 
@@ -767,12 +769,14 @@ CREATE TABLE IF NOT EXISTS employee_schedule_overrides (
   shift_key TEXT NOT NULL,
   start_hm TEXT NOT NULL,
   end_hm TEXT NOT NULL,
+  weekdays JSONB,
   note TEXT,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_by_id INTEGER,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE employee_schedule_overrides ADD COLUMN IF NOT EXISTS weekdays JSONB;
 CREATE INDEX IF NOT EXISTS employee_schedule_overrides_emp_idx
   ON employee_schedule_overrides (employee_id, active);
 

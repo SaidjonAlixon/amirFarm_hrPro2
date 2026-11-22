@@ -7,6 +7,7 @@ import {
   employeeBranchAssignmentsTable,
   employeeDayShiftPlansTable,
   employeeWorkSlotsTable,
+  employeeScheduleOverridesTable,
   usersTable,
 } from "@workspace/db";
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
@@ -29,6 +30,13 @@ import {
 } from "../lib/work-slots";
 import { addDaysYmd } from "../lib/attendance-engine";
 import { ensureWorkCalendarSchema, invalidateWorkCalendar, loadWorkCalendar } from "../lib/work-calendar";
+import {
+  boardToScheduleShiftKey,
+  clearWeeklyScheduleHours,
+  loadScheduleOverrides,
+  normalizeHm,
+  scheduleOvernight,
+} from "../lib/employee-schedule-override";
 
 const router: IRouter = Router();
 
@@ -1605,6 +1613,7 @@ router.get("/smena/shift-board", requireAuth, async (req: AuthRequest, res): Pro
     const today = todayTashkentYmd();
     const todayWd = isoWeekdayTashkent(today);
     const { altDays } = await loadWorkCalendar();
+    const scheduleByEmp = await loadScheduleOverrides(ids, today, addDaysYmd(today, 60));
 
     const staff = people.map((p) => {
       const rows = slotsByEmp.get(p.id) || [];
@@ -1614,16 +1623,69 @@ router.get("/smena/shift-board", requireAuth, async (req: AuthRequest, res): Pro
         rows.find((r) => !r.overrideBase && r.mode === "permanent") ||
         null;
       const baseShiftKey = toBoardShiftKey(baseSlot?.shiftKey || p.shiftType);
+      const customByDay = new Map<number, { startHm: string; endHm: string }>();
+      for (const rule of scheduleByEmp.get(p.id) || []) {
+        if (rule.mode !== "weekly" || !rule.weekdays?.length) continue;
+        for (const wd of rule.weekdays) {
+          customByDay.set(wd, { startHm: rule.startHm, endHm: rule.endHm });
+        }
+      }
       const overrides = rows
         .filter((r) => r.overrideBase && r.mode === "weekly")
-        .map((r) => ({
-          id: r.id,
-          shiftKey: toBoardShiftKey(r.shiftKey),
-          weekdays: ((r.weekdays as number[] | null) || []).slice().sort((a, b) => a - b),
-        }));
+        .map((r) => {
+          const wds = ((r.weekdays as number[] | null) || []).slice().sort((a, b) => a - b);
+          const custom = wds.map((d) => customByDay.get(d)).find(Boolean) || null;
+          return {
+            id: r.id,
+            shiftKey: toBoardShiftKey(r.shiftKey),
+            weekdays: wds,
+            startHm: custom?.startHm ?? null,
+            endHm: custom?.endHm ?? null,
+          };
+        });
+      // Faqat maxsus vaqt (smena turi o‘zgarmagan) ham ro‘yxatda ko‘rinsin
+      for (const [wd, custom] of customByDay) {
+        if (overrides.some((o) => o.weekdays.includes(wd))) continue;
+        overrides.push({
+          id: -wd,
+          shiftKey: baseShiftKey,
+          weekdays: [wd],
+          startHm: custom.startHm,
+          endHm: custom.endHm,
+        });
+      }
+      // Bir xil start/end + shiftKey bo‘yicha guruhlash (faqat maxsus vaqtlar)
+      const mergedCustom = new Map<string, { id: number; shiftKey: BoardShiftKey; weekdays: number[]; startHm: string; endHm: string }>();
+      for (const o of overrides.filter((x) => x.id < 0 && x.startHm && x.endHm)) {
+        const key = `${o.shiftKey}|${o.startHm}|${o.endHm}`;
+        const prev = mergedCustom.get(key);
+        if (prev) prev.weekdays.push(...o.weekdays);
+        else
+          mergedCustom.set(key, {
+            id: o.id,
+            shiftKey: o.shiftKey,
+            weekdays: [...o.weekdays],
+            startHm: o.startHm!,
+            endHm: o.endHm!,
+          });
+      }
+      const slotOverrides = overrides.filter((x) => x.id > 0);
+      const customOnly = [...mergedCustom.values()].map((o) => ({
+        ...o,
+        weekdays: o.weekdays.sort((a, b) => a - b),
+      }));
+      const allOverrides = [...slotOverrides, ...customOnly];
+
       const week = [1, 2, 3, 4, 5, 6, 7].map((wd) => {
-        const ov = overrides.find((o) => o.weekdays.includes(wd));
-        return { weekday: wd, shiftKey: ov ? ov.shiftKey : baseShiftKey, override: Boolean(ov) };
+        const ov = allOverrides.find((o) => o.weekdays.includes(wd) && o.id > 0);
+        const custom = customByDay.get(wd) || null;
+        return {
+          weekday: wd,
+          shiftKey: ov ? ov.shiftKey : baseShiftKey,
+          override: Boolean(ov || custom),
+          startHm: custom?.startHm ?? null,
+          endHm: custom?.endHm ?? null,
+        };
       });
       const todayResolved = resolveSlotsForDay(today, rows.map(mapSlotRow));
       const todayKeys = todayResolved
@@ -1641,7 +1703,7 @@ router.get("/smena/shift-board", requireAuth, async (req: AuthRequest, res): Pro
         branchName: branchName(homeId) || (p.location || "").split("|")[0].trim() || null,
         baseShiftKey,
         todayShiftKey,
-        overrides,
+        overrides: allOverrides,
         week,
         otherRotations,
         altAnchor: altDays.get(p.id) || null,
@@ -1668,8 +1730,8 @@ router.get("/smena/shift-board", requireAuth, async (req: AuthRequest, res): Pro
 });
 
 /**
- * Haftaning tanlangan kunlari uchun boshqa smena (filial o‘zgarmaydi).
- * shiftKey = null — tanlangan kunlar asosiy smenaga qaytadi.
+ * Haftaning tanlangan kunlari uchun boshqa smena va/yoki maxsus kelish–ketish vaqti
+ * (filial o‘zgarmaydi). shiftKey = null va start/end yo‘q — asosiy smenaga qaytadi.
  */
 router.post("/smena/shift-override", requireAuth, async (req: AuthRequest, res): Promise<void> => {
   const role = req.userRole || "";
@@ -1678,6 +1740,22 @@ router.post("/smena/shift-override", requireAuth, async (req: AuthRequest, res):
     const employeeId = Number(req.body?.employeeId);
     const weekdays = normalizeWeekdays(req.body?.weekdays);
     const shiftRaw = req.body?.shiftKey == null || req.body?.shiftKey === "" ? null : String(req.body.shiftKey);
+    const startRaw = req.body?.startHm == null || req.body?.startHm === "" ? "" : String(req.body.startHm).trim();
+    const endRaw = req.body?.endHm == null || req.body?.endHm === "" ? "" : String(req.body.endHm).trim();
+    const wantsCustom = Boolean(startRaw || endRaw);
+    const customStart = wantsCustom ? normalizeHm(startRaw) : null;
+    const customEnd = wantsCustom ? normalizeHm(endRaw) : null;
+    if (wantsCustom) {
+      if (!customStart || !customEnd) {
+        res.status(400).json({ error: "Maxsus vaqt HH:MM formatida bo‘lishi kerak (masalan 09:00)" });
+        return;
+      }
+      if (customStart === customEnd) {
+        res.status(400).json({ error: "Kelish va ketish vaqti bir xil bo‘lmasin" });
+        return;
+      }
+    }
+    const useCustom = Boolean(wantsCustom && customStart && customEnd);
     if (!Number.isFinite(employeeId) || employeeId <= 0) {
       res.status(400).json({ error: "Xodimni tanlang" });
       return;
@@ -1727,7 +1805,10 @@ router.post("/smena/shift-override", requireAuth, async (req: AuthRequest, res):
       slots.find((r) => !r.overrideBase && r.mode === "permanent") ||
       null;
     const baseShiftKey = toBoardShiftKey(baseSlot?.shiftKey || target.shiftType);
+    // Bir xil smena + maxsus vaqt — smena slotini yaratmaymiz, faqat vaqt override
     if (newShift && newShift === baseShiftKey) newShift = null;
+
+    const clearing = !newShift && !useCustom;
 
     // Tanlangan kunlarni eski almashtirishlardan olib tashlaymiz (bir kun — bitta almashtirish)
     const overrides = slots.filter((s) => s.overrideBase && s.mode === "weekly");
@@ -1737,8 +1818,6 @@ router.post("/smena/shift-override", requireAuth, async (req: AuthRequest, res):
     }));
 
     const today = todayTashkentYmd();
-    // Asosiy smena faqat xodim kartasida bo‘lsa — doimiy slot sifatida yozamiz, aks holda
-    // almashtirish bo‘lmagan kunlarda davomat kechagi (almashtirilgan) smenani olib qolishi mumkin
     const baseSlotToCreate: WorkSlotRow | null =
       newShift && !baseSlot
         ? {
@@ -1834,15 +1913,42 @@ router.post("/smena/shift-override", requireAuth, async (req: AuthRequest, res):
       });
     }
 
+    // Maxsus kelish–ketish: weekly schedule override (davomat shu vaqtga qarab)
+    await clearWeeklyScheduleHours(employeeId, weekdays);
+    if (useCustom && customStart && customEnd) {
+      const schedKey = boardToScheduleShiftKey(newShift || shiftRaw || baseShiftKey);
+      const overnight = scheduleOvernight(customStart, customEnd);
+      await db.insert(employeeScheduleOverridesTable).values({
+        employeeId,
+        mode: "weekly",
+        validFrom: today,
+        validTo: null,
+        shiftKey: schedKey,
+        startHm: customStart,
+        endHm: customEnd,
+        weekdays,
+        note: `Haftalik maxsus vaqt ${customStart}–${customEnd}${overnight ? " (tungi)" : ""}`,
+        active: true,
+        createdById: req.userId ?? null,
+      });
+    }
+
     const daysTxt = weekdays.map((d) => WEEKDAY_FULL_UZ[d] || weekdayLabelUz(d)).join(", ");
-    const text = newShift
-      ? `Smena jadvalingiz yangilandi: ${daysTxt} kunlari — ${shiftNameUz(newShift)}. Qolgan kunlar asosiy smena (${shiftNameUz(baseShiftKey)}). Filial o‘zgarmadi.`
-      : `Smena jadvalingiz yangilandi: ${daysTxt} kunlari asosiy smenaga (${shiftNameUz(baseShiftKey)}) qaytarildi.`;
+    let text: string;
+    if (clearing) {
+      text = `Smena jadvalingiz yangilandi: ${daysTxt} kunlari asosiy smenaga (${shiftNameUz(baseShiftKey)}) qaytarildi.`;
+    } else if (useCustom && newShift) {
+      text = `Smena jadvalingiz yangilandi: ${daysTxt} — ${shiftNameUz(newShift)}, maxsus vaqt ${customStart}–${customEnd}. Keldim/Ketdim shu vaqtga qarab.`;
+    } else if (useCustom) {
+      text = `Maxsus vaqt saqlandi: ${daysTxt} kunlari kelish ${customStart}, ketish ${customEnd}. Har hafta takrorlanadi.`;
+    } else {
+      text = `Smena jadvalingiz yangilandi: ${daysTxt} kunlari — ${shiftNameUz(newShift!)}. Qolgan kunlar asosiy smena (${shiftNameUz(baseShiftKey)}). Filial o‘zgarmadi.`;
+    }
     if (target.userId) {
       await notifyUser({ userId: target.userId, text, type: "smena_slot", linkUrl: "/davomat-face" });
     }
 
-    res.json({ ok: true, message: text, cleared: !newShift });
+    res.json({ ok: true, message: text, cleared: clearing });
   } catch (err) {
     console.error("POST /smena/shift-override error:", err);
     res.status(500).json({ error: "Smena saqlanmadi" });

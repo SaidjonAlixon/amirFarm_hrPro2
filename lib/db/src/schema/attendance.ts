@@ -317,12 +317,15 @@ export const employeeScheduleOverridesTable = pgTable(
   {
     id: serial("id").primaryKey(),
     employeeId: integer("employee_id").notNull(),
+    /** permanent | period | weekly */
     mode: text("mode").notNull().default("permanent"),
     validFrom: text("valid_from").notNull(),
     validTo: text("valid_to"),
     shiftKey: text("shift_key").notNull(),
     startHm: text("start_hm").notNull(),
     endHm: text("end_hm").notNull(),
+    /** ISO 1=Du … 7=Ya — faqat weekly rejimda */
+    weekdays: jsonb("weekdays").$type<number[]>(),
     note: text("note"),
     active: boolean("active").notNull().default(true),
     createdById: integer("created_by_id"),

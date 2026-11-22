@@ -188,8 +188,20 @@ export type ShiftBoardStaff = {
   branchName: string | null;
   baseShiftKey: SlotShiftKey;
   todayShiftKey: SlotShiftKey;
-  overrides: Array<{ id: number; shiftKey: SlotShiftKey; weekdays: number[] }>;
-  week: Array<{ weekday: number; shiftKey: SlotShiftKey; override: boolean }>;
+  overrides: Array<{
+    id: number;
+    shiftKey: SlotShiftKey;
+    weekdays: number[];
+    startHm?: string | null;
+    endHm?: string | null;
+  }>;
+  week: Array<{
+    weekday: number;
+    shiftKey: SlotShiftKey;
+    override: boolean;
+    startHm?: string | null;
+    endHm?: string | null;
+  }>;
   otherRotations: number;
   /** Kun ora ishlash: birinchi ish kuni (YYYY-MM-DD), yo‘q bo‘lsa null */
   altAnchor: string | null;
@@ -206,8 +218,14 @@ export function fetchShiftBoard() {
   return apiJson<ShiftBoard>("/smena/shift-board");
 }
 
-/** shiftKey = null — tanlangan kunlar asosiy smenaga qaytadi */
-export function saveShiftOverride(body: { employeeId: number; weekdays: number[]; shiftKey: SlotShiftKey | null }) {
+/** shiftKey = null + start/end yo‘q — tanlangan kunlar asosiy smenaga qaytadi */
+export function saveShiftOverride(body: {
+  employeeId: number;
+  weekdays: number[];
+  shiftKey: SlotShiftKey | null;
+  startHm?: string | null;
+  endHm?: string | null;
+}) {
   return apiJson<{ ok: boolean; message: string; cleared: boolean }>("/smena/shift-override", {
     method: "POST",
     body: JSON.stringify(body),
