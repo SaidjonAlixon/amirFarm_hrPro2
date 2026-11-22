@@ -1,6 +1,9 @@
 /**
  * Google Gemini Vision — 3×4 anketa rasmini tekshirish.
  * Kalit: Google AI Studio → https://aistudio.google.com/apikey
+ *
+ * Yangi AI Studio kalitlari «AQ.» bilan boshlanadi — ularni ?key= emas,
+ * x-goog-api-key header orqali yuborish kerak.
  */
 
 export type GeminiPhotoCheck = {
@@ -12,9 +15,45 @@ export type GeminiPhotoCheck = {
 function parseDataUrl(dataUrl: string): { mime: string; b64: string } | null {
   const m = /^data:(image\/(?:png|jpe?g|webp));base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
   if (!m) return null;
-  const mime = m[1]!.toLowerCase().replace("jpg", "jpeg");
-  return { mime: mime === "image/jpg" ? "image/jpeg" : mime, b64: m[2]! };
+  const mime = m[1]!.toLowerCase().replace("image/jpg", "image/jpeg");
+  return { mime, b64: m[2]! };
 }
+
+function authHeaders(apiKey: string): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    "x-goog-api-key": apiKey,
+  };
+}
+
+async function callGenerateContent(
+  apiKey: string,
+  model: string,
+  body: Record<string, unknown>,
+  timeoutMs: number,
+): Promise<{ okHttp: boolean; status: number; json: any }> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: authHeaders(apiKey),
+    signal: AbortSignal.timeout(timeoutMs),
+    body: JSON.stringify(body),
+  });
+  let json: any = {};
+  try {
+    json = await res.json();
+  } catch {
+    json = {};
+  }
+  return { okHttp: res.ok, status: res.status, json };
+}
+
+const TEXT_MODELS = [
+  "gemini-3-flash-preview",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-flash-latest",
+];
 
 export async function verifyPharmacistPhotoWithGemini(
   apiKey: string,
@@ -39,17 +78,14 @@ Accept (ok:true) only if:
 
 Reject (ok:false) with a clear Uzbek reason if face missing, multiple faces, or not a proper portrait.`;
 
-  const models = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.0-flash-lite"];
   let lastErr = "Gemini javob bermadi";
 
-  for (const model of models) {
+  for (const model of TEXT_MODELS) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(25_000),
-        body: JSON.stringify({
+      const { okHttp, status, json } = await callGenerateContent(
+        key,
+        model,
+        {
           contents: [
             {
               role: "user",
@@ -60,18 +96,21 @@ Reject (ok:false) with a clear Uzbek reason if face missing, multiple faces, or 
             },
           ],
           generationConfig: { temperature: 0.1, maxOutputTokens: 120 },
-        }),
-      });
-      const body = (await res.json()) as {
-        error?: { message?: string };
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      if (!res.ok) {
-        lastErr = body.error?.message || `Gemini HTTP ${res.status}`;
-        if (res.status === 404 || /not found|not supported/i.test(lastErr)) continue;
-        return { ok: false, reason: lastErr.includes("API key") ? "Gemini API kaliti noto‘g‘ri" : lastErr };
+        },
+        25_000,
+      );
+
+      if (!okHttp) {
+        lastErr = json?.error?.message || `Gemini HTTP ${status}`;
+        if (status === 404 || /not found|not supported|not available/i.test(lastErr)) continue;
+        if (/API key|API_KEY|UNAUTHENTICATED|permission|invalid/i.test(lastErr)) {
+          return { ok: false, reason: "Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q" };
+        }
+        return { ok: false, reason: lastErr.slice(0, 240) };
       }
-      const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+
+      const text =
+        json?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       if (!jsonMatch) {
         lastErr = "Gemini javobi o‘qilmadi";
@@ -92,22 +131,39 @@ Reject (ok:false) with a clear Uzbek reason if face missing, multiple faces, or 
 
 export async function testGeminiApiKey(apiKey: string): Promise<{ ok: boolean; message: string }> {
   const key = apiKey.trim();
-  if (!key) return { ok: false, message: "Kalit bo‘sh" };
-  try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(15_000),
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: 'Reply with JSON only: {"ok":true}' }] }],
-        generationConfig: { temperature: 0, maxOutputTokens: 20 },
-      }),
-    });
-    const body = (await res.json()) as { error?: { message?: string }; candidates?: unknown[] };
-    if (!res.ok) return { ok: false, message: body.error?.message || `HTTP ${res.status}` };
-    return { ok: true, message: "Gemini ulandi ✓" };
-  } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : "Ulanish xatosi" };
+  if (!key) return { ok: false, message: "Kalit bo‘sh — AI Studio dan to‘liq kalitni Copy key bilan oling" };
+  if (key.length < 20) {
+    return { ok: false, message: "Kalit juda qisqa — ro‘yxatdagi qisqa ko‘rinish emas, to‘liq kalitni nusxalang" };
   }
+
+  let lastErr = "Gemini javob bermadi";
+  for (const model of TEXT_MODELS) {
+    try {
+      const { okHttp, status, json } = await callGenerateContent(
+        key,
+        model,
+        {
+          contents: [{ role: "user", parts: [{ text: 'Reply with JSON only: {"ok":true}' }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 20 },
+        },
+        15_000,
+      );
+      if (!okHttp) {
+        lastErr = json?.error?.message || `HTTP ${status}`;
+        if (status === 404 || /not found|not supported|not available/i.test(lastErr)) continue;
+        if (/API key|API_KEY|UNAUTHENTICATED|permission|invalid/i.test(lastErr)) {
+          return {
+            ok: false,
+            message:
+              "Kalit qabul qilinmadi. AI Studio → API key → Copy key (to‘liq AQ.… kalit). Maskalangan qisqa matn ishlamaydi.",
+          };
+        }
+        return { ok: false, message: lastErr.slice(0, 280) };
+      }
+      return { ok: true, message: `Gemini ulandi ✓ (${model})` };
+    } catch (e) {
+      lastErr = e instanceof Error ? e.message : "Ulanish xatosi";
+    }
+  }
+  return { ok: false, message: lastErr };
 }

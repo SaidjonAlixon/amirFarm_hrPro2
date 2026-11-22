@@ -94,10 +94,11 @@ router.post("/pharmacist-apply/settings/test-gemini", requireAuth, async (req: A
     const settings = await getApplySettings();
     const key = raw && raw !== "••••••••" ? raw : settings?.geminiApiKey || "";
     const result = await testGeminiApiKey(key);
-    res.status(result.ok ? 200 : 400).json(result);
+    // UI toast uchun har doim 200 — ok/message ichida natija
+    res.json(result);
   } catch (err) {
     console.error("POST pharmacist-apply test-gemini", err);
-    res.status(500).json({ ok: false, message: "Tekshiruv xatosi" });
+    res.json({ ok: false, message: "Tekshiruv xatosi" });
   }
 });
 

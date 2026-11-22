@@ -126,7 +126,11 @@ export function PharmacistApplyPanel() {
   const onTestGemini = async () => {
     try {
       const res = await testGemini.mutateAsync(geminiKey || undefined);
-      toast({ title: res.message, variant: res.ok ? undefined : "destructive" });
+      toast({
+        title: res.ok ? "Gemini tekshiruvi" : "Gemini tekshiruvi",
+        description: res.message,
+        variant: res.ok ? undefined : "destructive",
+      });
     } catch (e) {
       toast({ title: "Gemini tekshiruvi", description: (e as Error).message, variant: "destructive" });
     }

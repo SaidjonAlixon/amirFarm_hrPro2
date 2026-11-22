@@ -11,7 +11,7 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
     },
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body?.error || "Xatolik");
+  if (!res.ok) throw new Error(body?.error || body?.message || "Xatolik");
   return body as T;
 }
 

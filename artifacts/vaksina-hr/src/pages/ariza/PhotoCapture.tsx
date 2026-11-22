@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Camera, ImagePlus, Loader2, X } from "lucide-react";
+import { Camera, CheckCircle2, ImagePlus, Loader2, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -130,7 +130,7 @@ export function PhotoCapture({
         }
       });
     } catch {
-      setErr("Kameraga ruxsat berilmadi");
+      setErr("Kameraga ruxsat berilmadi — Galereyadan yuklang");
     }
   };
 
@@ -155,84 +155,169 @@ export function PhotoCapture({
 
   const onFile = (file: File | null) => {
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setErr("Faqat rasm fayli yuklang");
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => void process(String(reader.result || ""));
     reader.readAsDataURL(file);
   };
 
-  return (
-    <div className="space-y-3">
-      <p className="text-sm font-semibold text-foreground">3×4 profil rasmi (majburiy)</p>
-      <p className="text-[12px] text-muted-foreground">
-        Galereyadan tanlang yoki kamera orqali oling. Rasm 3×4 qirqiladi va yuz tekshiriladi.
-      </p>
+  const openGallery = () => fileRef.current?.click();
+  const missing = !value || !faceOk;
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={busy}>
-          <ImagePlus className="mr-1.5 h-4 w-4" />
-          Galereya
-        </Button>
-        {!camOn ? (
-          <Button type="button" variant="outline" size="sm" onClick={startCam} disabled={busy}>
-            <Camera className="mr-1.5 h-4 w-4" />
-            Kamera
-          </Button>
-        ) : (
-          <>
-            <Button type="button" size="sm" onClick={snap} disabled={busy}>
-              Suratga olish
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={stopCam}>
-              <X className="h-4 w-4" />
-            </Button>
-          </>
-        )}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => onFile(e.target.files?.[0] || null)}
-        />
+  return (
+    <div
+      className={cn(
+        "space-y-3 rounded-2xl border-2 p-3 sm:p-4",
+        missing ? "border-rose-400 bg-rose-50/70" : "border-emerald-400 bg-emerald-50/50",
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-foreground">
+            3×4 profil rasmi <span className="text-rose-600">*</span>
+          </p>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
+            Galereyadan tanlang yoki kamera orqali oling. Avtomatik 3×4 qirqiladi.
+          </p>
+        </div>
+        <span
+          className={cn(
+            "shrink-0 rounded-md px-2 py-1 text-[11px] font-bold uppercase tracking-wide",
+            missing ? "bg-rose-600 text-white" : "bg-emerald-600 text-white",
+          )}
+        >
+          {missing ? "Majburiy" : "Tayyor"}
+        </span>
       </div>
 
-      {!value && !camOn ? (
-        <div className="flex h-[200px] w-[150px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/60 text-center text-[11px] text-rose-700">
-          3×4 rasm
-          <br />
-          majburiy
-        </div>
-      ) : null}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          onFile(e.target.files?.[0] || null);
+          e.target.value = "";
+        }}
+      />
 
       {camOn ? (
-        <div className="relative mx-auto w-full max-w-[240px] overflow-hidden rounded-xl bg-black">
-          <video ref={videoRef} playsInline muted className="aspect-[3/4] w-full object-cover" />
-          <div className="pointer-events-none absolute inset-4 rounded-lg border-2 border-white/70" />
+        <div className="space-y-3">
+          <div className="relative mx-auto w-full max-w-[260px] overflow-hidden rounded-2xl bg-black shadow">
+            <video ref={videoRef} playsInline muted className="aspect-[3/4] w-full object-cover" />
+            <div className="pointer-events-none absolute inset-3 rounded-xl border-2 border-dashed border-white/80" />
+            <p className="absolute bottom-2 left-0 right-0 text-center text-[11px] font-medium text-white drop-shadow">
+              Yuzingizni ramka ichiga joylashtiring
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" className="h-12 bg-[#0b3a5c]" onClick={snap} disabled={busy}>
+              <Camera className="mr-2 h-5 w-5" />
+              Suratga olish
+            </Button>
+            <Button type="button" variant="outline" className="h-12" onClick={stopCam}>
+              <X className="mr-2 h-4 w-4" />
+              Bekor
+            </Button>
+          </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={openGallery}
+            className={cn(
+              "relative mx-auto flex aspect-[3/4] w-[150px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition sm:mx-0",
+              value
+                ? faceOk
+                  ? "border-emerald-500 bg-white"
+                  : "border-rose-400 bg-white"
+                : "border-rose-400 bg-white hover:border-rose-500 hover:bg-rose-50",
+            )}
+          >
+            {value ? (
+              <>
+                <img src={value} alt="3x4" className="absolute inset-0 h-full w-full object-cover" />
+                <span
+                  className={cn(
+                    "absolute bottom-0 left-0 right-0 py-1 text-center text-[10px] font-semibold text-white",
+                    faceOk ? "bg-emerald-600/90" : "bg-rose-600/90",
+                  )}
+                >
+                  {faceOk ? "Yuz OK" : "Yuz yo‘q"}
+                </span>
+              </>
+            ) : (
+              <>
+                <ImagePlus className="mb-2 h-8 w-8 text-rose-500" />
+                <span className="px-2 text-center text-[11px] font-semibold text-rose-700">3×4 rasm yuklang</span>
+                <span className="mt-1 text-[10px] text-rose-500">bosing</span>
+              </>
+            )}
+          </button>
+
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 border-[#0b3a5c]/30 bg-white text-[#0b3a5c] hover:bg-slate-50"
+                onClick={openGallery}
+                disabled={busy}
+              >
+                <ImagePlus className="mr-2 h-5 w-5" />
+                Galereyadan
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 border-[#0b3a5c]/30 bg-white text-[#0b3a5c] hover:bg-slate-50"
+                onClick={startCam}
+                disabled={busy}
+              >
+                <Camera className="mr-2 h-5 w-5" />
+                Kameradan
+              </Button>
+            </div>
+
+            {value ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-9 px-2 text-slate-600"
+                onClick={openGallery}
+                disabled={busy}
+              >
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                Boshqa rasm tanlash
+              </Button>
+            ) : (
+              <p className="text-[12px] leading-relaxed text-rose-700">
+                Rasm yuklanmasa anketa topshirilmaydi. Yuz aniq, yorug‘ fonli bo‘lsin.
+              </p>
+            )}
+
+            {faceOk && value ? (
+              <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+                <CheckCircle2 className="h-4 w-4" />
+                3×4 rasm qabul qilindi — PDF ga qo‘yiladi
+              </p>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       {busy ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Tekshirilmoqda…
         </p>
       ) : null}
-      {err ? <p className="text-sm text-rose-600">{err}</p> : null}
-
-      {value ? (
-        <div className="flex items-end gap-3">
-          <img
-            src={value}
-            alt="3x4"
-            className={cn(
-              "h-[160px] w-[120px] rounded-lg border object-cover",
-              faceOk ? "border-emerald-500" : "border-rose-400",
-            )}
-          />
-          <p className={cn("text-sm font-medium", faceOk ? "text-emerald-700" : "text-rose-600")}>
-            {faceOk ? "Yuz tasdiqlandi ✓" : "Yuz tasdiqlanmadi"}
-          </p>
-        </div>
-      ) : null}
+      {err ? <p className="rounded-lg bg-rose-100 px-3 py-2 text-sm text-rose-800">{err}</p> : null}
     </div>
   );
 }
