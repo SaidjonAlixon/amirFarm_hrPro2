@@ -25,17 +25,27 @@ async function ensureFaceApi() {
   return faceapi;
 }
 
-async function detectFaceOnDataUrl(dataUrl: string): Promise<boolean> {
-  const faceapi = await ensureFaceApi();
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const el = new Image();
-    el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error("Rasm ochilmadi"));
-    el.src = dataUrl;
-  });
-  const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 });
-  const det = await faceapi.detectSingleFace(img, opts);
-  return Boolean(det && det.score >= 0.45);
+/** Yumshoq preview — rad etmaydi; yakuniy qaror server/Gemini da */
+async function softDetectFace(dataUrl: string): Promise<boolean | null> {
+  try {
+    const faceapi = await ensureFaceApi();
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Rasm ochilmadi"));
+      el.src = dataUrl;
+    });
+    const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.2 });
+    const det = await faceapi.detectSingleFace(img, opts);
+    if (det && det.score >= 0.2) return true;
+    // Past threshold bilan qayta urinish
+    const soft = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.1 });
+    const det2 = await faceapi.detectSingleFace(img, soft);
+    return Boolean(det2);
+  } catch {
+    // Kutubxona ishlamasa — serverga qoldiramiz
+    return null;
+  }
 }
 
 function cropTo3x4(dataUrl: string): Promise<string> {
@@ -100,15 +110,16 @@ export function PhotoCapture({
     setErr(null);
     try {
       const cropped = await cropTo3x4(raw);
-      const ok = await detectFaceOnDataUrl(cropped);
-      if (!ok) {
-        setErr("Yuz aniqlanmadi. Yuzingiz aniq ko‘rinadigan 3×4 rasm yuklang.");
-        onChange(cropped, false);
-        return;
+      // Preview yumshoq; har doim serverga yuborish uchun true beramiz
+      // (yakuniy yuz tekshiruvi Gemini da)
+      const preview = await softDetectFace(cropped);
+      if (preview === false) {
+        // Hali ham yuboramiz — server qabul qilishi mumkin
+        setErr(null);
       }
       onChange(cropped, true);
     } catch (e) {
-      setErr((e as Error).message || "Tekshiruv xatosi");
+      setErr((e as Error).message || "Rasm ochilmadi");
     } finally {
       setBusy(false);
     }
@@ -248,7 +259,7 @@ export function PhotoCapture({
                     faceOk ? "bg-emerald-600/90" : "bg-rose-600/90",
                   )}
                 >
-                  {faceOk ? "Yuz OK" : "Yuz yo‘q"}
+                  {faceOk ? "Yuz OK" : "Tekshiruv…"}
                 </span>
               </>
             ) : (

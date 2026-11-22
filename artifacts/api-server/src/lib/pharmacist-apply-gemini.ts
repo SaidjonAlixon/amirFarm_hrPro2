@@ -66,17 +66,17 @@ export async function verifyPharmacistPhotoWithGemini(
   if (!parsed) return { ok: false, reason: "Rasm formati noto‘g‘ri" };
   if (parsed.b64.length > 5_500_000) return { ok: false, reason: "Rasm juda katta" };
 
-  const prompt = `You are verifying a pharmacist job application ID photo (3x4 portrait style).
-Reply with ONLY compact JSON, no markdown:
+  const prompt = `You verify a pharmacist job application portrait photo.
+Reply ONLY with compact JSON, no markdown:
 {"ok":true|false,"reason":"short Uzbek message"}
 
-Accept (ok:true) only if:
-- Exactly one clear human face is visible (front or slight angle)
-- Face is large enough (not tiny in frame)
-- Not a cartoon, animal, object-only, blank, or heavily blurred photo
-- Looks suitable as a passport/ID style portrait
+ACCEPT (ok:true) if there is at least one real human face that is reasonably visible
+(front, slight angle, or casual selfie is fine). Glasses, beard, head covering, or imperfect lighting are OK.
 
-Reject (ok:false) with a clear Uzbek reason if face missing, multiple faces, or not a proper portrait.`;
+REJECT (ok:false) ONLY if: no human face at all, face completely cropped out, blank/black image,
+animal/cartoon/object only, or extremely blurred so face cannot be seen.
+
+When unsure but a face seems present → ok:true.`;
 
   let lastErr = "Gemini javob bermadi";
 

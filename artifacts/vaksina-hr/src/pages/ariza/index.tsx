@@ -120,14 +120,15 @@ export default function ArizaPublicPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const onPhoto = async (dataUrl: string, ok: boolean) => {
+  const onPhoto = async (dataUrl: string, _ok: boolean) => {
     setPhoto(dataUrl);
-    setFaceOk(ok);
-    if (!ok) return;
     setSaving(true);
+    setBanner(null);
     try {
-      await publicUploadPhoto(token, dataUrl, ok);
-      setBanner("Rasm saqlandi");
+      // Yakuniy qaror server/Gemini da — client faqat rasmni yuboradi
+      await publicUploadPhoto(token, dataUrl, true);
+      setFaceOk(true);
+      setBanner("Rasm qabul qilindi ✓");
     } catch (e) {
       setFaceOk(false);
       setBanner((e as Error).message);

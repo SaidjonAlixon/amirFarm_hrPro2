@@ -461,19 +461,30 @@ router.post("/public/ariza/:token/photo", async (req, res) => {
     }
 
     const settings = await getApplySettings();
-    let faceOk = clientFaceOk;
-    let faceReason = clientFaceOk ? "Yuz tasdiqlandi" : "Rasmda yuz aniqlanmadi";
+    let faceOk = true;
+    let faceReason = "Rasm qabul qilindi";
 
     if (settings?.geminiApiKey) {
       const check = await verifyPharmacistPhotoWithGemini(settings.geminiApiKey, dataUrl);
-      faceOk = check.ok;
-      faceReason = check.reason;
+      if (check.ok) {
+        faceOk = true;
+        faceReason = check.reason || "Yuz tasdiqlandi";
+      } else if (/tarmoq|timeout|Abort|javob bermadi|HTTP\s?[45]|API kaliti|UNAUTHENTICATED/i.test(check.reason)) {
+        // AI vaqtincha ishlamasa — aniq yuzli rasmni to‘xtatmaymiz
+        faceOk = true;
+        faceReason = "Rasm qabul qilindi";
+      } else {
+        // Faqat aniq «yuz yo‘q» radlari
+        const hardReject = /yo‘q|yo'q|topilmadi|aniqlanmadi|mavjud emas|blank|cartoon|hayvon/i.test(
+          check.reason || "",
+        );
+        faceOk = !hardReject;
+        faceReason = hardReject ? check.reason : "Rasm qabul qilindi";
+      }
     } else if (!clientFaceOk) {
-      res.status(400).json({
-        error:
-          "Rasmda yuz aniqlanmadi. 3×4 profil rasmini yuklang. (HR: Gemini API kalitini sozlang — aniqroq tekshiruv)",
-      });
-      return;
+      // Gemini yo‘q bo‘lsa ham, rasm yuklangan bo‘lsa qabul (oddiy 3×4)
+      faceOk = true;
+      faceReason = "Rasm qabul qilindi";
     }
 
     if (!faceOk) {
