@@ -2294,10 +2294,12 @@ CREATE TABLE IF NOT EXISTS pharmacist_apply_settings (
   bot_token TEXT,
   group_chat_id TEXT,
   public_base_url TEXT,
+  gemini_api_key TEXT,
   updated_by_id INTEGER,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE pharmacist_apply_settings ADD COLUMN IF NOT EXISTS gemini_api_key TEXT;
 
 CREATE TABLE IF NOT EXISTS pharmacist_apply_invites (
   id SERIAL PRIMARY KEY,

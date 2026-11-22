@@ -10,6 +10,7 @@ import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { storeUploadBuffer, readLocalUpload, readBlobUpload } from "../lib/blob-storage";
 import { buildPharmacistApplicationPdf } from "../lib/pharmacist-apply-pdf";
 import { sendDocumentWithToken } from "../lib/pharmacist-apply-tg";
+import { testGeminiApiKey, verifyPharmacistPhotoWithGemini } from "../lib/pharmacist-apply-gemini";
 import {
   addAppEvent,
   analyticsSummary,
@@ -48,8 +49,11 @@ router.get("/pharmacist-apply/settings", requireAuth, async (req: AuthRequest, r
     res.json({
       botTokenSet: Boolean(s?.botToken),
       botTokenMasked: maskToken(s?.botToken),
+      geminiApiKeySet: Boolean(s?.geminiApiKey),
+      geminiApiKeyMasked: maskToken(s?.geminiApiKey),
       groupChatId: s?.groupChatId || "",
       publicBaseUrl: s?.publicBaseUrl || resolvePublicBase(null),
+      geminiStudioUrl: "https://aistudio.google.com/apikey",
     });
   } catch (err) {
     console.error("GET pharmacist-apply/settings", err);
@@ -64,18 +68,36 @@ router.put("/pharmacist-apply/settings", requireAuth, async (req: AuthRequest, r
       botToken: req.body?.botToken,
       groupChatId: req.body?.groupChatId,
       publicBaseUrl: req.body?.publicBaseUrl,
+      geminiApiKey: req.body?.geminiApiKey,
       userId: req.userId,
     });
     res.json({
       ok: true,
       botTokenSet: Boolean(s?.botToken),
       botTokenMasked: maskToken(s?.botToken),
+      geminiApiKeySet: Boolean(s?.geminiApiKey),
+      geminiApiKeyMasked: maskToken(s?.geminiApiKey),
       groupChatId: s?.groupChatId || "",
       publicBaseUrl: s?.publicBaseUrl || resolvePublicBase(null),
+      geminiStudioUrl: "https://aistudio.google.com/apikey",
     });
   } catch (err) {
     console.error("PUT pharmacist-apply/settings", err);
     res.status(500).json({ error: "Sozlamalar saqlanmadi" });
+  }
+});
+
+router.post("/pharmacist-apply/settings/test-gemini", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const raw = String(req.body?.geminiApiKey || "").trim();
+    const settings = await getApplySettings();
+    const key = raw && raw !== "••••••••" ? raw : settings?.geminiApiKey || "";
+    const result = await testGeminiApiKey(key);
+    res.status(result.ok ? 200 : 400).json(result);
+  } catch (err) {
+    console.error("POST pharmacist-apply test-gemini", err);
+    res.status(500).json({ ok: false, message: "Tekshiruv xatosi" });
   }
 });
 
@@ -425,8 +447,8 @@ router.post("/public/ariza/:token/photo", async (req, res) => {
       return;
     }
     const dataUrl = String(req.body?.dataUrl || "");
-    const faceOk = Boolean(req.body?.faceOk);
-    const m = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
+    const clientFaceOk = Boolean(req.body?.faceOk);
+    const m = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
     if (!m) {
       res.status(400).json({ error: "Rasm formati noto‘g‘ri (JPEG/PNG)" });
       return;
@@ -436,10 +458,28 @@ router.post("/public/ariza/:token/photo", async (req, res) => {
       res.status(400).json({ error: "Rasm hajmi mos emas" });
       return;
     }
-    if (!faceOk) {
-      res.status(400).json({ error: "Rasmda yuz aniqlanmadi. 3×4 profil rasmini yuklang yoki kameradan oling." });
+
+    const settings = await getApplySettings();
+    let faceOk = clientFaceOk;
+    let faceReason = clientFaceOk ? "Yuz tasdiqlandi" : "Rasmda yuz aniqlanmadi";
+
+    if (settings?.geminiApiKey) {
+      const check = await verifyPharmacistPhotoWithGemini(settings.geminiApiKey, dataUrl);
+      faceOk = check.ok;
+      faceReason = check.reason;
+    } else if (!clientFaceOk) {
+      res.status(400).json({
+        error:
+          "Rasmda yuz aniqlanmadi. 3×4 profil rasmini yuklang. (HR: Gemini API kalitini sozlang — aniqroq tekshiruv)",
+      });
       return;
     }
+
+    if (!faceOk) {
+      res.status(400).json({ error: faceReason || "Rasm mos emas — yuz aniq ko‘rinadigan 3×4 rasm yuklang" });
+      return;
+    }
+
     const stored = await storeUploadBuffer({
       buffer: buf,
       fileName: `ariza_${app.applicationNo}.${m[1]!.toLowerCase().includes("png") ? "png" : "jpg"}`,
@@ -454,7 +494,7 @@ router.post("/public/ariza/:token/photo", async (req, res) => {
         updatedAt: new Date(),
       })
       .where(eq(pharmacistApplicationsTable.id, app.id));
-    res.json({ ok: true, faceOk: true });
+    res.json({ ok: true, faceOk: true, reason: faceReason });
   } catch (err) {
     console.error("POST public/ariza/photo", err);
     res.status(500).json({ error: "Rasm saqlanmadi" });

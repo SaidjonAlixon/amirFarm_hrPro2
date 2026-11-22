@@ -29,19 +29,23 @@ export async function getApplySettings() {
   return rows[0] || null;
 }
 
+function keepSecret(incoming: unknown, existing: string | null | undefined) {
+  if (incoming === undefined) return existing ?? null;
+  const s = String(incoming ?? "").trim();
+  if (!s || s === "••••••••" || /^.{0,4}•+/.test(s)) return existing ?? null;
+  return s;
+}
+
 export async function upsertApplySettings(input: {
   botToken?: string | null;
   groupChatId?: string | null;
   publicBaseUrl?: string | null;
+  geminiApiKey?: string | null;
   userId?: number | null;
 }) {
   const existing = await getApplySettings();
-  const botToken =
-    input.botToken === undefined
-      ? existing?.botToken ?? null
-      : input.botToken === "" || input.botToken === "••••••••"
-        ? existing?.botToken ?? null
-        : String(input.botToken).trim() || null;
+  const botToken = keepSecret(input.botToken, existing?.botToken);
+  const geminiApiKey = keepSecret(input.geminiApiKey, existing?.geminiApiKey);
   const groupChatId =
     input.groupChatId === undefined ? existing?.groupChatId ?? null : String(input.groupChatId || "").trim() || null;
   const publicBaseUrl =
@@ -56,6 +60,7 @@ export async function upsertApplySettings(input: {
         botToken,
         groupChatId,
         publicBaseUrl,
+        geminiApiKey,
         updatedById: input.userId ?? null,
         updatedAt: new Date(),
       })
@@ -66,6 +71,7 @@ export async function upsertApplySettings(input: {
     botToken,
     groupChatId,
     publicBaseUrl,
+    geminiApiKey,
     updatedById: input.userId ?? null,
   });
   return getApplySettings();

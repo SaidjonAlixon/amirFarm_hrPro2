@@ -30,8 +30,11 @@ export function usePharmacistSettings() {
       json<{
         botTokenSet: boolean;
         botTokenMasked: string;
+        geminiApiKeySet: boolean;
+        geminiApiKeyMasked: string;
         groupChatId: string;
         publicBaseUrl: string;
+        geminiStudioUrl: string;
       }>("/api/pharmacist-apply/settings"),
   });
 }
@@ -39,11 +42,25 @@ export function usePharmacistSettings() {
 export function useSavePharmacistSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { botToken?: string; groupChatId?: string; publicBaseUrl?: string }) =>
-      json("/api/pharmacist-apply/settings", { method: "PUT", body: JSON.stringify(body) }),
+    mutationFn: (body: {
+      botToken?: string;
+      groupChatId?: string;
+      publicBaseUrl?: string;
+      geminiApiKey?: string;
+    }) => json("/api/pharmacist-apply/settings", { method: "PUT", body: JSON.stringify(body) }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["pharmacist-apply-settings"] });
     },
+  });
+}
+
+export function useTestGeminiKey() {
+  return useMutation({
+    mutationFn: (geminiApiKey?: string) =>
+      json<{ ok: boolean; message: string }>("/api/pharmacist-apply/settings/test-gemini", {
+        method: "POST",
+        body: JSON.stringify({ geminiApiKey }),
+      }),
   });
 }
 

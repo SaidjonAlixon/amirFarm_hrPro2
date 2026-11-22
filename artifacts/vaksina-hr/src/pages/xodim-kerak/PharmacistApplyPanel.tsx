@@ -30,6 +30,7 @@ import {
   usePharmacistApplications,
   usePharmacistSettings,
   useSavePharmacistSettings,
+  useTestGeminiKey,
 } from "@/lib/pharmacist-apply-api";
 
 function fmt(iso?: string | null) {
@@ -59,6 +60,7 @@ export function PharmacistApplyPanel() {
   const apps = usePharmacistApplications();
   const settingsQ = usePharmacistSettings();
   const saveSettings = useSavePharmacistSettings();
+  const testGemini = useTestGeminiKey();
   const createInvite = useCreatePharmacistInvite();
   const patchStatus = usePatchPharmacistStatus();
 
@@ -67,6 +69,7 @@ export function PharmacistApplyPanel() {
   const [lastUrl, setLastUrl] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [botToken, setBotToken] = useState("");
+  const [geminiKey, setGeminiKey] = useState("");
   const [groupId, setGroupId] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -77,6 +80,7 @@ export function PharmacistApplyPanel() {
       setGroupId(settingsQ.data.groupChatId || "");
       setBaseUrl(settingsQ.data.publicBaseUrl || "");
       setBotToken("");
+      setGeminiKey("");
     }
   }, [settingsQ.data]);
 
@@ -108,6 +112,7 @@ export function PharmacistApplyPanel() {
     try {
       await saveSettings.mutateAsync({
         botToken: botToken || undefined,
+        geminiApiKey: geminiKey || undefined,
         groupChatId: groupId,
         publicBaseUrl: baseUrl,
       });
@@ -115,6 +120,15 @@ export function PharmacistApplyPanel() {
       setSettingsOpen(false);
     } catch (e) {
       toast({ title: "Saqlanmadi", description: (e as Error).message, variant: "destructive" });
+    }
+  };
+
+  const onTestGemini = async () => {
+    try {
+      const res = await testGemini.mutateAsync(geminiKey || undefined);
+      toast({ title: res.message, variant: res.ok ? undefined : "destructive" });
+    } catch (e) {
+      toast({ title: "Gemini tekshiruvi", description: (e as Error).message, variant: "destructive" });
     }
   };
 
@@ -258,8 +272,49 @@ export function PharmacistApplyPanel() {
             <DialogTitle>Telegram sozlamalari</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-sm">
+            <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-3 dark:border-sky-900 dark:bg-sky-950/30">
+              <p className="font-semibold text-sky-950 dark:text-sky-100">Google Gemini (3×4 rasm AI)</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-sky-900/80 dark:text-sky-200/80">
+                1){" "}
+                <a
+                  className="font-semibold underline"
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  aistudio.google.com/apikey
+                </a>{" "}
+                oching → Google bilan kiring → <strong>Create API key</strong> → kalitni nusxalang.
+                2) Pastdagi maydonga qo‘ying → «Gemini ni tekshir» → Saqlash.
+              </p>
+              <label className="mt-2 block space-y-1">
+                <span className="font-medium">Gemini API key</span>
+                <Input
+                  type="password"
+                  value={geminiKey}
+                  onChange={(e) => setGeminiKey(e.target.value)}
+                  placeholder={
+                    settingsQ.data?.geminiApiKeySet ? settingsQ.data.geminiApiKeyMasked : "AIza..."
+                  }
+                  autoComplete="off"
+                />
+              </label>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                disabled={testGemini.isPending}
+                onClick={() => void onTestGemini()}
+              >
+                {testGemini.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                Gemini ni tekshir
+                {settingsQ.data?.geminiApiKeySet ? " ✓" : ""}
+              </Button>
+            </div>
+
             <label className="block space-y-1">
-              <span className="font-medium">Bot token</span>
+              <span className="font-medium">Telegram bot token</span>
               <Input
                 type="password"
                 value={botToken}
@@ -276,8 +331,8 @@ export function PharmacistApplyPanel() {
               <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://amirpharmacyhr.uz" />
             </label>
             <p className="text-[11px] text-muted-foreground">
-              Botga /link yozsangiz — yangi 24 soatlik link chiqadi (HR/admin Telegram bog‘langan bo‘lishi kerak).
-              Anketa PDF shu guruhga yuboriladi.
+              Botga /link — yangi 24 soatlik link. Anketa PDF guruhga yuboriladi. Gemini kaliti 3×4 rasmni serverda
+              tekshiradi (yuz yo‘q bo‘lsa anketa yakunlanmaydi).
             </p>
           </div>
           <DialogFooter>
