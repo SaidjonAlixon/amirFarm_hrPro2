@@ -66,17 +66,14 @@ export async function verifyPharmacistPhotoWithGemini(
   if (!parsed) return { ok: false, reason: "Rasm formati noto‘g‘ri" };
   if (parsed.b64.length > 5_500_000) return { ok: false, reason: "Rasm juda katta" };
 
-  const prompt = `You verify a pharmacist job application portrait photo.
-Reply ONLY with compact JSON, no markdown:
-{"ok":true|false,"reason":"short Uzbek message"}
+  const prompt = `Pharmacist application 3x4 photo check.
+Reply ONLY JSON (no markdown): {"ok":true|false,"reason":"qisqa o‘zbekcha"}
 
-ACCEPT (ok:true) if there is at least one real human face that is reasonably visible
-(front, slight angle, or casual selfie is fine). Glasses, beard, head covering, or imperfect lighting are OK.
+ok:true  → rasmdа haqiqiy inson yuzi bor (selfie, oldidan, biroz yon tomon — hammasi OK).
+ok:false → yuz yo‘q: manzara, buyum, hayvon, cartoon, bo‘sh/qora, faqat qo‘l/oyoq, yuz kesilgan.
 
-REJECT (ok:false) ONLY if: no human face at all, face completely cropped out, blank/black image,
-animal/cartoon/object only, or extremely blurred so face cannot be seen.
-
-When unsure but a face seems present → ok:true.`;
+Qoida: YUZ BO‘LSA = qabul. YUZDAN BOSHQA Narsa = rad.
+Shubha bo‘lsa, lekin yuz ko‘rinsa → ok:true.`;
 
   let lastErr = "Gemini javob bermadi";
 

@@ -461,34 +461,27 @@ router.post("/public/ariza/:token/photo", async (req, res) => {
     }
 
     const settings = await getApplySettings();
-    let faceOk = true;
-    let faceReason = "Rasm qabul qilindi";
+    let faceOk = Boolean(clientFaceOk);
+    let faceReason = faceOk ? "Yuz tasdiqlandi" : "Rasmda yuz yo‘q";
 
     if (settings?.geminiApiKey) {
       const check = await verifyPharmacistPhotoWithGemini(settings.geminiApiKey, dataUrl);
-      if (check.ok) {
-        faceOk = true;
-        faceReason = check.reason || "Yuz tasdiqlandi";
-      } else if (/tarmoq|timeout|Abort|javob bermadi|HTTP\s?[45]|API kaliti|UNAUTHENTICATED/i.test(check.reason)) {
-        // AI vaqtincha ishlamasa — aniq yuzli rasmni to‘xtatmaymiz
+      if (/tarmoq|timeout|Abort|javob bermadi|HTTP\s?[45]|API kaliti|UNAUTHENTICATED/i.test(check.reason || "")) {
+        // AI ishlamasa: rasm bo‘lsa qabul (client preview + fayl bor)
         faceOk = true;
         faceReason = "Rasm qabul qilindi";
       } else {
-        // Faqat aniq «yuz yo‘q» radlari
-        const hardReject = /yo‘q|yo'q|topilmadi|aniqlanmadi|mavjud emas|blank|cartoon|hayvon/i.test(
-          check.reason || "",
-        );
-        faceOk = !hardReject;
-        faceReason = hardReject ? check.reason : "Rasm qabul qilindi";
+        faceOk = check.ok;
+        faceReason = check.reason || (check.ok ? "Yuz tasdiqlandi" : "Yuzdan boshqa narsa — rad");
       }
-    } else if (!clientFaceOk) {
-      // Gemini yo‘q bo‘lsa ham, rasm yuklangan bo‘lsa qabul (oddiy 3×4)
+    } else {
+      // Gemini yo‘q: rasm yuklangan bo‘lsa qabul
       faceOk = true;
       faceReason = "Rasm qabul qilindi";
     }
 
     if (!faceOk) {
-      res.status(400).json({ error: faceReason || "Rasm mos emas — yuz aniq ko‘rinadigan 3×4 rasm yuklang" });
+      res.status(400).json({ error: faceReason || "Yuzdan boshqa narsa — 3×4 yuzli rasm yuklang" });
       return;
     }
 
