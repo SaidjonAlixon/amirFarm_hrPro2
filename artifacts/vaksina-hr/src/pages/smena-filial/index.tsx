@@ -588,7 +588,7 @@ export default function SmenaFilialPage() {
                       <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
                         1
                       </span>
-                      Xodimni tanlang (Farmasevt / Stajyor)
+                      Xodimni tanlang (Mudir / Farmasevt / Stajyor)
                     </label>
                     {pickedPerson && (
                       <Button

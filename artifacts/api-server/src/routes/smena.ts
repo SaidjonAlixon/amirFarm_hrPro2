@@ -197,17 +197,21 @@ function canAssignTarget(opts: {
 }): boolean {
   const { role, me, target, scope } = opts;
   const org = target.orgRole || "";
-  if (org === MANAGER_ORG || mudirActor(role, me.orgRole)) return false;
+  const isStaff = STAFF_ORG.has(org);
+  const isMgr = org === MANAGER_ORG;
+  if (!isStaff && !isMgr) return false;
+
+  // Admin / HR / asoschi — farmasevt, stajyor va mudir
   if (isLeadRole(role) && role !== "koordinator") {
-    return STAFF_ORG.has(org) || org === MANAGER_ORG;
+    return true;
   }
   if (role === "koordinator") {
-    if (!(STAFF_ORG.has(org) || org === MANAGER_ORG)) return false;
     if (!scope) return true;
     return scope.has(target.id) || target.reportsToId === me.id;
   }
+  // Mudir: faqat o‘z jamoasi (boshqa mudirlarni yo‘q)
   if (role === "mudir" || me.orgRole === MANAGER_ORG) {
-    if (target.id === me.id) return true;
+    if (isMgr) return false;
     if (!(org === "pharmacist" || org === "intern")) return false;
     return (
       target.reportsToId === me.id ||
@@ -600,12 +604,8 @@ router.post("/smena/rotation", requireAuth, async (req: AuthRequest, res): Promi
     return;
   }
   const org = target.orgRole || "";
-  if (org === MANAGER_ORG) {
-    res.status(400).json({ error: "Mudirga smena, filial va rotatsiya qo‘yilmaydi" });
-    return;
-  }
-  if (!STAFF_ORG.has(org)) {
-    res.status(400).json({ error: "Rotatsiya faqat farmasevt va stajyor uchun" });
+  if (!(org === MANAGER_ORG || STAFF_ORG.has(org))) {
+    res.status(400).json({ error: "Rotatsiya faqat mudir, farmasevt va stajyor uchun" });
     return;
   }
 
@@ -618,6 +618,10 @@ router.post("/smena/rotation", requireAuth, async (req: AuthRequest, res): Promi
   const branch = await empById(branchId);
   if (!branch || branch.orgRole !== MANAGER_ORG || !hasGps(branch)) {
     res.status(400).json({ error: "Filial GPS yo‘q yoki mudir emas" });
+    return;
+  }
+  if (org === MANAGER_ORG && branchId === target.id) {
+    res.status(400).json({ error: "Mudirni o‘z filialiga rotatsiya qilish shart emas — boshqa filialni tanlang" });
     return;
   }
   const branchLabel =
@@ -905,11 +909,12 @@ async function syncPrimaryFromSlots(employeeId: number): Promise<void> {
     shiftType,
     shiftLabel: resolved.map((s) => formatShiftKeyUz(s.shiftKey)).join(" + "),
   };
+  // Mudir — filial kartasi (reportsTo/GPS/location) o‘zgarmaydi; faqat smena yangilanadi.
   if (target.orgRole !== MANAGER_ORG) {
     patch.assignedBranchId = primary.branchId;
     patch.reportsToId = primary.branchId;
+    if (primary.branchLabel) patch.location = primary.branchLabel;
   }
-  if (primary.branchLabel) patch.location = primary.branchLabel;
   await db.update(employeesTable).set(patch).where(eq(employeesTable.id, employeeId));
 }
 
@@ -1038,7 +1043,11 @@ router.get("/smena/slots/all", requireAuth, async (req: AuthRequest, res): Promi
 
   // Ayni vaqtdagi xodimlar holati (Live staff monitoring base)
   const staffMonitoring = people
-    .filter((p) => STAFF_ORG.has(p.orgRole || ""))
+    .filter(
+      (p) =>
+        STAFF_ORG.has(p.orgRole || "") ||
+        (p.orgRole === MANAGER_ORG && p.userId != null && !isOpenHireSlot(p)),
+    )
     .map((p) => {
       const pSlots = rows.filter((r) => r.employeeId === p.id && r.active);
       const daySlots = resolveSlotsForDay(today, pSlots.map(mapSlotRow));
@@ -1089,14 +1098,16 @@ router.post("/smena/slots", requireAuth, async (req: AuthRequest, res): Promise<
       res.status(400).json({ error: "Faqat mudir, farmasevt yoki stajyor" });
       return;
     }
-    if (isMudirPerson(org)) {
-      res.status(400).json({ error: "Mudirga smena, filial va rotatsiya qo‘yilmaydi" });
-      return;
-    }
 
     const branch = await empById(branchId);
     if (!branch || branch.orgRole !== MANAGER_ORG || !hasGps(branch)) {
       res.status(400).json({ error: "Filial GPS yo‘q yoki mudir emas" });
+      return;
+    }
+    if (org === MANAGER_ORG && branchId === target.id) {
+      res.status(400).json({
+        error: "Mudirni o‘z filialiga rotatsiya qilish shart emas — boshqa filialni tanlang",
+      });
       return;
     }
 
