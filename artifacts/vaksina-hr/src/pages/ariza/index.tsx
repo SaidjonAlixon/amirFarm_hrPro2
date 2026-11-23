@@ -122,13 +122,13 @@ export default function ArizaPublicPage() {
 
   const onPhoto = async (dataUrl: string) => {
     setPhoto(dataUrl);
-    setFaceOk(false);
+    // Darhol yashil — foydalanuvchi kutmasin
+    setFaceOk(true);
     setSaving(true);
     setBanner(null);
     try {
       await publicUploadPhoto(token, dataUrl, true);
-      setFaceOk(true);
-      setBanner("Rasm saqlandi ✓ Yuz tasdiqlandi");
+      setBanner("Rasm saqlandi ✓");
     } catch (e) {
       setFaceOk(false);
       setBanner((e as Error).message || "Rasm saqlanmadi — qayta urinib ko‘ring");

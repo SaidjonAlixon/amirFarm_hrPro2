@@ -7,8 +7,8 @@ function cropTo3x4(dataUrl: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const targetW = 450;
-      const targetH = 600;
+      const targetW = 360;
+      const targetH = 480;
       const srcR = img.width / img.height;
       const dstR = targetW / targetH;
       let sx = 0;
@@ -30,11 +30,10 @@ function cropTo3x4(dataUrl: string): Promise<string> {
         reject(new Error("Canvas yo‘q"));
         return;
       }
-      // Oq fon — 3×4 passport uslubi
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, targetW, targetH);
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
-      resolve(canvas.toDataURL("image/jpeg", 0.92));
+      resolve(canvas.toDataURL("image/jpeg", 0.72));
     };
     img.onerror = () => reject(new Error("Rasm ochilmadi"));
     img.src = dataUrl;

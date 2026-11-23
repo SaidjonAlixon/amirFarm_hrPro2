@@ -460,55 +460,51 @@ router.post("/public/ariza/:token/photo", async (req, res) => {
       return;
     }
 
-    // Qoida: yuz bo‘lsa qabul; yuzdan boshqa narsa rad.
-    // Gemini xato/timeout bo‘lsa ham rasmni saqlaymiz (soxta rad yo‘q).
+    // Tez yo‘l: saqlash + Gemini parallel. Timeout/xato → qabul. Faqat aniq «yuz yo‘q» → rad.
     const settings = await getApplySettings();
+    void clientFaceOk;
+
+    const storePromise = storeUploadBuffer({
+      buffer: buf,
+      fileName: `ariza_${app.applicationNo}.jpg`,
+      mimeType: "image/jpeg",
+    });
+
+    const checkPromise = settings?.geminiApiKey
+      ? verifyPharmacistPhotoWithGemini(settings.geminiApiKey, dataUrl).catch(
+          () => ({ ok: true, reason: "Rasm saqlandi" }) as const,
+        )
+      : Promise.resolve({ ok: true, reason: "Yuz tasdiqlandi" } as const);
+
+    const [stored, check] = await Promise.all([storePromise, checkPromise]);
+
     let faceOk = true;
     let faceReason = "Yuz tasdiqlandi";
-
-    if (settings?.geminiApiKey) {
-      try {
-        const check = await verifyPharmacistPhotoWithGemini(settings.geminiApiKey, dataUrl);
-        const reason = String(check.reason || "");
-        if (check.ok) {
-          faceOk = true;
-          faceReason = reason || "Yuz tasdiqlandi";
-        } else {
-          const clearlyNoFace =
-            /yuz\s*yo|yo['‘]q|no face|not a (human )?face|manzara|buyum|hayvon|cartoon|blank|bo['‘]sh|qora fon|object only|animal|landscape/i.test(
-              reason,
-            );
-          const infraFail =
-            /tarmoq|timeout|Abort|javob bermadi|HTTP|API kaliti|UNAUTHENTICATED|quota|overload|high demand/i.test(
-              reason,
-            );
-          // Aniq yuz yo‘q bo‘lsa rad; aks holda (shubha/xato) — qabul
-          if (clearlyNoFace && !infraFail) {
-            faceOk = false;
-            faceReason = reason || "Yuzdan boshqa narsa — rad";
-          } else {
-            faceOk = true;
-            faceReason = "Yuz tasdiqlandi";
-          }
-        }
-      } catch {
+    const reason = String(check.reason || "");
+    if (check.ok) {
+      faceOk = true;
+      faceReason = reason || "Yuz tasdiqlandi";
+    } else {
+      const clearlyNoFace =
+        /yuz\s*yo|yo['‘]q|no face|not a (human )?face|manzara|buyum|hayvon|cartoon|blank|bo['‘]sh|qora fon|object only|animal|landscape/i.test(
+          reason,
+        );
+      const infraFail =
+        /tarmoq|timeout|Abort|javob bermadi|HTTP|API kaliti|UNAUTHENTICATED|quota|overload|high demand/i.test(reason);
+      if (clearlyNoFace && !infraFail) {
+        faceOk = false;
+        faceReason = reason || "Yuzdan boshqa narsa — rad";
+      } else {
         faceOk = true;
-        faceReason = "Rasm saqlandi";
+        faceReason = "Yuz tasdiqlandi";
       }
     }
-
-    void clientFaceOk;
 
     if (!faceOk) {
       res.status(400).json({ error: faceReason || "Yuzdan boshqa narsa — 3×4 yuzli rasm yuklang" });
       return;
     }
 
-    const stored = await storeUploadBuffer({
-      buffer: buf,
-      fileName: `ariza_${app.applicationNo}.${m[1]!.toLowerCase().includes("png") ? "png" : "jpg"}`,
-      mimeType: m[1]!.toLowerCase().includes("png") ? "image/png" : "image/jpeg",
-    });
     await db
       .update(pharmacistApplicationsTable)
       .set({
