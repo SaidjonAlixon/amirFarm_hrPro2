@@ -120,18 +120,18 @@ export default function ArizaPublicPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const onPhoto = async (dataUrl: string, _ok: boolean) => {
+  const onPhoto = async (dataUrl: string) => {
     setPhoto(dataUrl);
+    setFaceOk(false);
     setSaving(true);
     setBanner(null);
     try {
-      // Yakuniy qaror server/Gemini da — client faqat rasmni yuboradi
       await publicUploadPhoto(token, dataUrl, true);
       setFaceOk(true);
-      setBanner("Rasm qabul qilindi ✓");
+      setBanner("Rasm saqlandi ✓ Yuz tasdiqlandi");
     } catch (e) {
       setFaceOk(false);
-      setBanner((e as Error).message);
+      setBanner((e as Error).message || "Rasm saqlanmadi — qayta urinib ko‘ring");
     } finally {
       setSaving(false);
     }
@@ -241,6 +241,7 @@ export default function ArizaPublicPage() {
             <PhotoCapture
               value={photo && photo !== "saved" ? photo : null}
               faceOk={faceOk}
+              saving={saving}
               onChange={onPhoto}
             />
             {photo === "saved" && faceOk ? (

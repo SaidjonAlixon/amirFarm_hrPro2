@@ -460,25 +460,44 @@ router.post("/public/ariza/:token/photo", async (req, res) => {
       return;
     }
 
+    // Qoida: yuz bo‘lsa qabul; yuzdan boshqa narsa rad.
+    // Gemini xato/timeout bo‘lsa ham rasmni saqlaymiz (soxta rad yo‘q).
     const settings = await getApplySettings();
-    let faceOk = Boolean(clientFaceOk);
-    let faceReason = faceOk ? "Yuz tasdiqlandi" : "Rasmda yuz yo‘q";
+    let faceOk = true;
+    let faceReason = "Yuz tasdiqlandi";
 
     if (settings?.geminiApiKey) {
-      const check = await verifyPharmacistPhotoWithGemini(settings.geminiApiKey, dataUrl);
-      if (/tarmoq|timeout|Abort|javob bermadi|HTTP\s?[45]|API kaliti|UNAUTHENTICATED/i.test(check.reason || "")) {
-        // AI ishlamasa: rasm bo‘lsa qabul (client preview + fayl bor)
+      try {
+        const check = await verifyPharmacistPhotoWithGemini(settings.geminiApiKey, dataUrl);
+        const reason = String(check.reason || "");
+        if (check.ok) {
+          faceOk = true;
+          faceReason = reason || "Yuz tasdiqlandi";
+        } else {
+          const clearlyNoFace =
+            /yuz\s*yo|yo['‘]q|no face|not a (human )?face|manzara|buyum|hayvon|cartoon|blank|bo['‘]sh|qora fon|object only|animal|landscape/i.test(
+              reason,
+            );
+          const infraFail =
+            /tarmoq|timeout|Abort|javob bermadi|HTTP|API kaliti|UNAUTHENTICATED|quota|overload|high demand/i.test(
+              reason,
+            );
+          // Aniq yuz yo‘q bo‘lsa rad; aks holda (shubha/xato) — qabul
+          if (clearlyNoFace && !infraFail) {
+            faceOk = false;
+            faceReason = reason || "Yuzdan boshqa narsa — rad";
+          } else {
+            faceOk = true;
+            faceReason = "Yuz tasdiqlandi";
+          }
+        }
+      } catch {
         faceOk = true;
-        faceReason = "Rasm qabul qilindi";
-      } else {
-        faceOk = check.ok;
-        faceReason = check.reason || (check.ok ? "Yuz tasdiqlandi" : "Yuzdan boshqa narsa — rad");
+        faceReason = "Rasm saqlandi";
       }
-    } else {
-      // Gemini yo‘q: rasm yuklangan bo‘lsa qabul
-      faceOk = true;
-      faceReason = "Rasm qabul qilindi";
     }
+
+    void clientFaceOk;
 
     if (!faceOk) {
       res.status(400).json({ error: faceReason || "Yuzdan boshqa narsa — 3×4 yuzli rasm yuklang" });

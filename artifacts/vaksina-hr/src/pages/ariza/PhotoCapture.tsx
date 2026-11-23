@@ -3,51 +3,6 @@ import { Camera, CheckCircle2, ImagePlus, Loader2, RefreshCw, X } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const FACE_API_SRC = "https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js";
-const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights";
-
-async function ensureFaceApi() {
-  const w = window as any;
-  if (!w.faceapi) {
-    await new Promise<void>((resolve, reject) => {
-      const s = document.createElement("script");
-      s.src = FACE_API_SRC;
-      s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error("Face API yuklanmadi"));
-      document.head.appendChild(s);
-    });
-  }
-  const faceapi = w.faceapi;
-  if (!faceapi.nets.tinyFaceDetector.params) {
-    await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-  }
-  return faceapi;
-}
-
-/** Yumshoq preview — rad etmaydi; yakuniy qaror server/Gemini da */
-async function softDetectFace(dataUrl: string): Promise<boolean | null> {
-  try {
-    const faceapi = await ensureFaceApi();
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("Rasm ochilmadi"));
-      el.src = dataUrl;
-    });
-    const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.2 });
-    const det = await faceapi.detectSingleFace(img, opts);
-    if (det && det.score >= 0.2) return true;
-    // Past threshold bilan qayta urinish
-    const soft = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.1 });
-    const det2 = await faceapi.detectSingleFace(img, soft);
-    return Boolean(det2);
-  } catch {
-    // Kutubxona ishlamasa — serverga qoldiramiz
-    return null;
-  }
-}
-
 function cropTo3x4(dataUrl: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -75,6 +30,9 @@ function cropTo3x4(dataUrl: string): Promise<string> {
         reject(new Error("Canvas yo‘q"));
         return;
       }
+      // Oq fon — 3×4 passport uslubi
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, targetW, targetH);
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
       resolve(canvas.toDataURL("image/jpeg", 0.92));
     };
@@ -86,11 +44,13 @@ function cropTo3x4(dataUrl: string): Promise<string> {
 export function PhotoCapture({
   value,
   faceOk,
+  saving,
   onChange,
 }: {
   value: string | null;
   faceOk: boolean;
-  onChange: (dataUrl: string, faceOk: boolean) => void;
+  saving?: boolean;
+  onChange: (dataUrl: string) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [camOn, setCamOn] = useState(false);
@@ -110,14 +70,7 @@ export function PhotoCapture({
     setErr(null);
     try {
       const cropped = await cropTo3x4(raw);
-      // Preview yumshoq; har doim serverga yuborish uchun true beramiz
-      // (yakuniy yuz tekshiruvi Gemini da)
-      const preview = await softDetectFace(cropped);
-      if (preview === false) {
-        // Hali ham yuboramiz — server qabul qilishi mumkin
-        setErr(null);
-      }
-      onChange(cropped, true);
+      onChange(cropped);
     } catch (e) {
       setErr((e as Error).message || "Rasm ochilmadi");
     } finally {
@@ -177,12 +130,17 @@ export function PhotoCapture({
 
   const openGallery = () => fileRef.current?.click();
   const missing = !value || !faceOk;
+  const working = busy || Boolean(saving);
 
   return (
     <div
       className={cn(
         "space-y-3 rounded-2xl border-2 p-3 sm:p-4",
-        missing ? "border-rose-400 bg-rose-50/70" : "border-emerald-400 bg-emerald-50/50",
+        faceOk && value
+          ? "border-emerald-500 bg-emerald-50/60"
+          : missing
+            ? "border-rose-400 bg-rose-50/70"
+            : "border-amber-400 bg-amber-50/50",
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -191,16 +149,16 @@ export function PhotoCapture({
             3×4 profil rasmi <span className="text-rose-600">*</span>
           </p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Galereyadan tanlang yoki kamera orqali oling. Avtomatik 3×4 qirqiladi.
+            Galereya yoki kamera — avtomatik 3×4 qirqiladi va saqlanadi.
           </p>
         </div>
         <span
           className={cn(
             "shrink-0 rounded-md px-2 py-1 text-[11px] font-bold uppercase tracking-wide",
-            missing ? "bg-rose-600 text-white" : "bg-emerald-600 text-white",
+            faceOk && value ? "bg-emerald-600 text-white" : "bg-rose-600 text-white",
           )}
         >
-          {missing ? "Majburiy" : "Tayyor"}
+          {faceOk && value ? "Tasdiqlangan" : "Majburiy"}
         </span>
       </div>
 
@@ -225,7 +183,7 @@ export function PhotoCapture({
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button type="button" className="h-12 bg-[#0b3a5c]" onClick={snap} disabled={busy}>
+            <Button type="button" className="h-12 bg-[#0b3a5c]" onClick={snap} disabled={working}>
               <Camera className="mr-2 h-5 w-5" />
               Suratga olish
             </Button>
@@ -239,15 +197,15 @@ export function PhotoCapture({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
           <button
             type="button"
-            disabled={busy}
+            disabled={working}
             onClick={openGallery}
             className={cn(
               "relative mx-auto flex aspect-[3/4] w-[150px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition sm:mx-0",
-              value
-                ? faceOk
-                  ? "border-emerald-500 bg-white"
-                  : "border-rose-400 bg-white"
-                : "border-rose-400 bg-white hover:border-rose-500 hover:bg-rose-50",
+              faceOk && value
+                ? "border-emerald-500 bg-white"
+                : value
+                  ? "border-amber-400 bg-white"
+                  : "border-rose-400 bg-white hover:border-rose-500 hover:bg-rose-50",
             )}
           >
             {value ? (
@@ -256,10 +214,10 @@ export function PhotoCapture({
                 <span
                   className={cn(
                     "absolute bottom-0 left-0 right-0 py-1 text-center text-[10px] font-semibold text-white",
-                    faceOk ? "bg-emerald-600/90" : "bg-rose-600/90",
+                    faceOk ? "bg-emerald-600/95" : "bg-amber-600/95",
                   )}
                 >
-                  {faceOk ? "Yuz OK" : "Tekshiruv…"}
+                  {faceOk ? "✓ Yuz tasdiqlandi" : working ? "Saqlanmoqda…" : "Tekshirilmoqda…"}
                 </span>
               </>
             ) : (
@@ -278,7 +236,7 @@ export function PhotoCapture({
                 variant="outline"
                 className="h-12 border-[#0b3a5c]/30 bg-white text-[#0b3a5c] hover:bg-slate-50"
                 onClick={openGallery}
-                disabled={busy}
+                disabled={working}
               >
                 <ImagePlus className="mr-2 h-5 w-5" />
                 Galereyadan
@@ -288,7 +246,7 @@ export function PhotoCapture({
                 variant="outline"
                 className="h-12 border-[#0b3a5c]/30 bg-white text-[#0b3a5c] hover:bg-slate-50"
                 onClick={startCam}
-                disabled={busy}
+                disabled={working}
               >
                 <Camera className="mr-2 h-5 w-5" />
                 Kameradan
@@ -302,30 +260,30 @@ export function PhotoCapture({
                 size="sm"
                 className="h-9 px-2 text-slate-600"
                 onClick={openGallery}
-                disabled={busy}
+                disabled={working}
               >
                 <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
                 Boshqa rasm tanlash
               </Button>
             ) : (
               <p className="text-[12px] leading-relaxed text-rose-700">
-                Rasm yuklanmasa anketa topshirilmaydi. Yuz aniq, yorug‘ fonli bo‘lsin.
+                Rasm yuklanmasa anketa topshirilmaydi.
               </p>
             )}
 
             {faceOk && value ? (
               <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-700">
                 <CheckCircle2 className="h-4 w-4" />
-                3×4 rasm qabul qilindi — PDF ga qo‘yiladi
+                Rasm saqlandi — PDF ga qo‘yiladi
               </p>
             ) : null}
           </div>
         </div>
       )}
 
-      {busy ? (
+      {working ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Tekshirilmoqda…
+          <Loader2 className="h-4 w-4 animate-spin" /> Rasm saqlanmoqda…
         </p>
       ) : null}
       {err ? <p className="rounded-lg bg-rose-100 px-3 py-2 text-sm text-rose-800">{err}</p> : null}
