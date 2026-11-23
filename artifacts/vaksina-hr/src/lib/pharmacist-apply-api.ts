@@ -125,6 +125,22 @@ export function usePatchPharmacistStatus() {
   });
 }
 
+export function useDeletePharmacistApplication() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      json<{ ok: boolean; deletedId: number; applicationNo: string }>(
+        `/api/pharmacist-apply/applications/${id}`,
+        { method: "DELETE" },
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-apps"] });
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-analytics"] });
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-invites"] });
+    },
+  });
+}
+
 /** Public (no credentials required for cookie, still send for CORS) */
 export async function publicGetAriza(token: string) {
   return json<Record<string, unknown>>(`/api/public/ariza/${encodeURIComponent(token)}`);

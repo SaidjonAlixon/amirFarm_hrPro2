@@ -299,6 +299,44 @@ router.patch("/pharmacist-apply/applications/:id/status", requireAuth, async (re
   }
 });
 
+router.delete("/pharmacist-apply/applications/:id", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id <= 0) {
+      res.status(400).json({ error: "ID noto‘g‘ri" });
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(pharmacistApplicationsTable)
+      .where(eq(pharmacistApplicationsTable.id, id))
+      .limit(1);
+    const app = rows[0];
+    if (!app) {
+      res.status(404).json({ error: "Ariza topilmadi" });
+      return;
+    }
+
+    await db
+      .delete(pharmacistApplicationEventsTable)
+      .where(eq(pharmacistApplicationEventsTable.applicationId, id));
+    await db.delete(pharmacistApplicationsTable).where(eq(pharmacistApplicationsTable.id, id));
+
+    if (app.inviteId) {
+      await db
+        .update(pharmacistApplyInvitesTable)
+        .set({ status: "revoked", revokedAt: new Date(), updatedAt: new Date() })
+        .where(eq(pharmacistApplyInvitesTable.id, app.inviteId));
+    }
+
+    res.json({ ok: true, deletedId: id, applicationNo: app.applicationNo });
+  } catch (err) {
+    console.error("DELETE pharmacist-apply application", err);
+    res.status(500).json({ error: "Ariza o‘chirilmadi" });
+  }
+});
+
 router.get("/pharmacist-apply/applications/:id/pdf", requireAuth, async (req: AuthRequest, res) => {
   if (deny(req.userRole, res)) return;
   try {

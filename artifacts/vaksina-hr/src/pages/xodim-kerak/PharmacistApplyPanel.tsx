@@ -8,6 +8,7 @@ import {
   Loader2,
   RefreshCw,
   Settings2,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
   useCreatePharmacistInvite,
+  useDeletePharmacistApplication,
   usePatchPharmacistStatus,
   usePharmacistAnalytics,
   usePharmacistApplication,
@@ -63,6 +65,7 @@ export function PharmacistApplyPanel() {
   const testGemini = useTestGeminiKey();
   const createInvite = useCreatePharmacistInvite();
   const patchStatus = usePatchPharmacistStatus();
+  const deleteApp = useDeletePharmacistApplication();
 
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
@@ -259,9 +262,39 @@ export function PharmacistApplyPanel() {
                   </td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">{fmt(row.submittedAt as string)}</td>
                   <td className="px-3 py-2 text-right">
-                    <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => setSelectedId(Number(row.id))}>
-                      Ochish
-                    </Button>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8"
+                        onClick={() => setSelectedId(Number(row.id))}
+                      >
+                        Ochish
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                        disabled={deleteApp.isPending}
+                        onClick={() => {
+                          const no = String(row.applicationNo || row.id);
+                          if (!window.confirm(`${no} arizasini o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.`)) return;
+                          deleteApp.mutate(Number(row.id), {
+                            onSuccess: () => {
+                              if (selectedId === Number(row.id)) setSelectedId(null);
+                              toast({ title: "Ariza o‘chirildi", description: no });
+                            },
+                            onError: (e: Error) =>
+                              toast({ title: "O‘chirilmadi", description: e.message, variant: "destructive" }),
+                          });
+                        }}
+                      >
+                        <Trash2 className="mr-1 h-3.5 w-3.5" />
+                        O‘chirish
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -396,6 +429,29 @@ export function PharmacistApplyPanel() {
                 >
                   <ExternalLink className="mr-1 h-3.5 w-3.5" />
                   PDF
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="border-rose-200 text-rose-700 hover:bg-rose-50"
+                  disabled={deleteApp.isPending || !selectedId}
+                  onClick={() => {
+                    if (!selectedId) return;
+                    const no = String(detail.data?.applicationNo || selectedId);
+                    if (!window.confirm(`${no} arizasini o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.`)) return;
+                    deleteApp.mutate(selectedId, {
+                      onSuccess: () => {
+                        setSelectedId(null);
+                        toast({ title: "Ariza o‘chirildi", description: no });
+                      },
+                      onError: (e: Error) =>
+                        toast({ title: "O‘chirilmadi", description: e.message, variant: "destructive" }),
+                    });
+                  }}
+                >
+                  <Trash2 className="mr-1 h-3.5 w-3.5" />
+                  O‘chirish
                 </Button>
               </div>
               <Textarea
