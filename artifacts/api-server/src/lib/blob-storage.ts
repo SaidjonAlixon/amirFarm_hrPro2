@@ -74,8 +74,12 @@ export async function storeUploadBuffer(opts: {
         size: buffer.length,
       };
     } catch (err: any) {
-      const detail = err?.message || String(err);
-      throw new Error(`Blob yuklash xatosi: ${detail}`);
+      // VPS da Blob store ishlamasa — lokal diskka tushamiz
+      if (isServerless()) {
+        const detail = err?.message || String(err);
+        throw new Error(`Blob yuklash xatosi: ${detail}`);
+      }
+      console.warn("[storeUploadBuffer] Blob fail → local:", err?.message || err);
     }
   }
 

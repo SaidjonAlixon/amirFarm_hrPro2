@@ -1,9 +1,8 @@
 /**
  * Google Gemini Vision — 3×4 anketa rasmini TEZ tekshirish.
  * AQ. kalitlar: x-goog-api-key header.
+ * Sharp ishlatilmaydi (VPS CPU sharp binary qo‘llab-quvvatlamaydi).
  */
-
-import sharp from "sharp";
 
 export type GeminiPhotoCheck = {
   ok: boolean;
@@ -18,27 +17,13 @@ function authHeaders(apiKey: string): Record<string, string> {
   };
 }
 
-/** Gemini uchun kichik thumb — tezroq javob */
-async function toFastThumb(dataUrl: string): Promise<{ mime: string; b64: string } | null> {
+function parseDataUrl(dataUrl: string): { mime: string; b64: string } | null {
   const m = /^data:(image\/(?:png|jpe?g|webp));base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
   if (!m) return null;
-  const raw = Buffer.from(m[2]!, "base64");
-  if (raw.length < 500) return null;
-  try {
-    const thumb = await sharp(raw)
-      .rotate()
-      .resize(240, 320, { fit: "cover", withoutEnlargement: true })
-      .jpeg({ quality: 55, mozjpeg: true })
-      .toBuffer();
-    return { mime: "image/jpeg", b64: thumb.toString("base64") };
-  } catch {
-    const mime = m[1]!.toLowerCase().replace("image/jpg", "image/jpeg");
-    // Fallback: juda katta bo‘lsa qisqartiramiz
-    if (m[2]!.length > 180_000) {
-      return { mime: "image/jpeg", b64: m[2]!.slice(0, 180_000) };
-    }
-    return { mime, b64: m[2]! };
-  }
+  const mime = m[1]!.toLowerCase().replace("image/jpg", "image/jpeg");
+  const b64 = m[2]!;
+  if (b64.length > 450_000) return null;
+  return { mime, b64 };
 }
 
 const FAST_MODELS = ["gemini-3-flash-preview", "gemini-3.5-flash-lite"];
@@ -50,8 +35,9 @@ export async function verifyPharmacistPhotoWithGemini(
   const key = apiKey.trim();
   if (!key) return { ok: false, reason: "Gemini API kaliti sozlanmagan" };
 
-  const parsed = await toFastThumb(dataUrl);
-  if (!parsed) return { ok: false, reason: "Rasm formati noto‘g‘ri" };
+  const parsed = parseDataUrl(dataUrl);
+  if (!parsed) return { ok: false, reason: "Rasm formati noto‘g‘ri yoki juda katta" };
+  if (parsed.b64.length < 800) return { ok: false, reason: "Rasm juda kichik" };
 
   const prompt =
     'Reply ONLY JSON: {"ok":true|false,"reason":"uz"} ok:true=human face visible. ok:false=no face. Prefer ok:true if unsure.';
@@ -64,7 +50,7 @@ export async function verifyPharmacistPhotoWithGemini(
       const res = await fetch(url, {
         method: "POST",
         headers: authHeaders(key),
-        signal: AbortSignal.timeout(6_000),
+        signal: AbortSignal.timeout(5_500),
         body: JSON.stringify({
           contents: [
             {
@@ -89,7 +75,6 @@ export async function verifyPharmacistPhotoWithGemini(
         if (/API key|API_KEY|UNAUTHENTICATED|permission|invalid/i.test(lastErr)) {
           return { ok: false, reason: "Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q" };
         }
-        // Infra — caller qabul qiladi
         return { ok: false, reason: lastErr.slice(0, 240) };
       }
 
@@ -107,7 +92,6 @@ export async function verifyPharmacistPhotoWithGemini(
       };
     } catch (e) {
       lastErr = e instanceof Error ? e.message : "Gemini tarmoq xatosi";
-      // Timeout — keyingi modelga o‘tmasdan tez qaytamiz
       if (/abort|timeout/i.test(lastErr)) {
         return { ok: false, reason: lastErr };
       }
