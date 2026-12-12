@@ -748,15 +748,51 @@ router.put("/savdo-plan/tiers", requireAuth, async (req: AuthRequest, res): Prom
 });
 
 const NAVY = "FF0B3A5C";
+const SLATE = "FFF1F5F9";
+const MONTHS_UZ = [
+  "yanvar",
+  "fevral",
+  "mart",
+  "aprel",
+  "may",
+  "iyun",
+  "iyul",
+  "avgust",
+  "sentabr",
+  "oktabr",
+  "noyabr",
+  "dekabr",
+];
+const WEEKDAYS_UZ = ["yakshanba", "dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba"];
+
+function excelDayLabel(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(Date.UTC(y!, (m ?? 1) - 1, d ?? 1));
+  return `${d}-${MONTHS_UZ[(m ?? 1) - 1]}, ${WEEKDAYS_UZ[dt.getUTCDay()]}`;
+}
+
+function thinBorder(): Partial<ExcelJS.Borders> {
+  const s: Partial<ExcelJS.Border> = { style: "thin", color: { argb: "FFCBD5E1" } };
+  return { top: s, bottom: s, left: s, right: s };
+}
 
 function styleHeader(row: ExcelJS.Row) {
   row.eachCell((c) => {
     c.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 10 };
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
     c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-    c.border = { top: { style: "thin" }, bottom: { style: "thin" }, left: { style: "thin" }, right: { style: "thin" } };
+    c.border = thinBorder();
   });
-  row.height = 32;
+  row.height = 34;
+}
+
+function styleMoneyRow(row: ExcelJS.Row, startCol: number, endCol: number, zebra: boolean) {
+  for (let j = startCol; j <= endCol; j++) {
+    const c = row.getCell(j);
+    c.border = thinBorder();
+    c.alignment = { vertical: "middle", horizontal: j === 1 ? "left" : "right" };
+    if (zebra) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SLATE } };
+  }
 }
 
 router.get("/savdo-plan/export", requireAuth, async (req: AuthRequest, res): Promise<void> => {
@@ -774,66 +810,139 @@ router.get("/savdo-plan/export", requireAuth, async (req: AuthRequest, res): Pro
 
     const wb = new ExcelJS.Workbook();
     wb.creator = "AMIR PHARMACY HR";
-    const ws = wb.addWorksheet(`${branch.name}`.slice(0, 28) || "Savdo plan");
+    wb.created = new Date();
+    const ws = wb.addWorksheet("Kundalik savdo");
     const lastCol = emps.length + 8;
+
     ws.mergeCells(1, 1, 1, lastCol);
-    ws.getCell(1, 1).value = `${branch.name} — kundalik savdo va komissiya · ${month}`;
-    ws.getCell(1, 1).font = { bold: true, size: 14, color: { argb: NAVY } };
-    const info: Array<[string, number | string]> = [
+    const title = ws.getCell(1, 1);
+    title.value = `${branch.name} — Kundalik savdo jadvali`;
+    title.font = { bold: true, size: 16, color: { argb: NAVY } };
+    title.alignment = { vertical: "middle" };
+    ws.getRow(1).height = 28;
+
+    ws.mergeCells(2, 1, 2, lastCol);
+    ws.getCell(2, 1).value = `Oy: ${month} · Mudir: ${branch.managerName} · Yuklab olingan: ${new Date().toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent" })}`;
+    ws.getCell(2, 1).font = { size: 10, color: { argb: "FF64748B" } };
+
+    const info: Array<[string, number]> = [
       ["Oylik plan", s.plan],
-      ["Kunlik plan (oylik / kun soni)", s.dailyPlan],
+      ["Kunlik plan", s.dailyPlan],
       ["Bajarildi", s.done],
       ["Bajarish %", s.pct],
       ["Komissiya %", s.commissionPct],
     ];
     info.forEach(([k, v], i) => {
-      ws.getCell(3 + i, 1).value = k;
-      ws.getCell(3 + i, 1).font = { bold: true };
-      const c = ws.getCell(3 + i, 3);
+      const label = ws.getCell(4 + i, 1);
+      label.value = k;
+      label.font = { bold: true, size: 10 };
+      label.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SLATE } };
+      label.border = thinBorder();
+      const c = ws.getCell(4 + i, 2);
       c.value = v;
-      c.numFmt = typeof v === "number" && v < 1 && k.includes("%") ? "0.00%" : "#,##0";
+      c.numFmt = k.includes("%") ? "0.00%" : "#,##0";
+      c.font = { bold: true, size: 11 };
+      c.border = thinBorder();
+      c.alignment = { horizontal: "right" };
     });
 
-    const headRow = 9;
-    const header = ["Kun", ...emps.map((e) => e.fullName), "Kunlik jami", "Kunlik plan", "Farq", "Kumulyativ", "Bajarish %", "Komissiya %", "Kunlik %"];
+    const headRow = 10;
+    const header = [
+      "Kun",
+      ...emps.map((e) => e.fullName),
+      "Kunlik jami",
+      "Kunlik plan",
+      "Farq",
+      "Kun %",
+      "Kumulyativ",
+      "Oylik %",
+      "Komissiya",
+    ];
     header.forEach((h, i) => (ws.getCell(headRow, i + 1).value = h));
     styleHeader(ws.getRow(headRow));
+
+    const moneyEnd = 1 + emps.length + 3; // through Farq
     sheet.days.forEach((d, i) => {
       const r = ws.getRow(headRow + 1 + i);
-      const vals = [
-        d.day,
-        ...emps.map((e) => d.byEmployee[e.id] ?? null),
-        d.total,
-        d.dailyPlan,
-        d.diff,
-        d.cumulative,
-        d.monthPct,
+      const vals: Array<string | number | null> = [
+        excelDayLabel(d.date),
+        ...emps.map((e) => (d.byEmployee[e.id] != null ? d.byEmployee[e.id]! : null)),
+        d.total || null,
+        d.dailyPlan || null,
+        d.hasData ? d.diff : null,
+        d.hasData && d.dailyPlan > 0 ? d.dayPct : null,
+        d.cumulative || null,
+        s.plan > 0 ? d.monthPct : null,
         d.commissionPct,
-        d.dayPct,
       ];
       vals.forEach((v, j) => (r.getCell(j + 1).value = v));
-      for (let j = 2; j <= emps.length + 5; j++) r.getCell(j).numFmt = "#,##0";
-      r.getCell(emps.length + 6).numFmt = "0.00%";
-      r.getCell(emps.length + 7).numFmt = "0.0%";
-      r.getCell(emps.length + 8).numFmt = "0%";
+      styleMoneyRow(r, 1, lastCol, i % 2 === 1);
+      for (let j = 2; j <= moneyEnd; j++) r.getCell(j).numFmt = "#,##0";
+      r.getCell(emps.length + 5).numFmt = "0.0%";
+      r.getCell(emps.length + 6).numFmt = "#,##0";
+      r.getCell(emps.length + 7).numFmt = "0.00%";
+      r.getCell(emps.length + 8).numFmt = "0.00%";
       const diffCell = r.getCell(emps.length + 4);
       if (d.hasData) diffCell.font = { color: { argb: d.diff >= 0 ? "FF15803D" : "FFB91C1C" }, bold: true };
+      if (d.isToday) {
+        for (let j = 1; j <= lastCol; j++) {
+          r.getCell(j).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE0F2FE" } };
+        }
+      }
+      r.height = 20;
     });
 
-    const incomeStart = headRow + sheet.days.length + 3;
+    // Jami qator
+    const totalRowIdx = headRow + 1 + sheet.days.length;
+    const trDaily = ws.getRow(totalRowIdx);
+    trDaily.getCell(1).value = "Jami";
+    emps.forEach((e, i) => {
+      trDaily.getCell(i + 2).value = e.total;
+      trDaily.getCell(i + 2).numFmt = "#,##0";
+    });
+    trDaily.getCell(emps.length + 2).value = s.done;
+    trDaily.getCell(emps.length + 2).numFmt = "#,##0";
+    trDaily.getCell(emps.length + 3).value = s.plan > 0 ? s.plan : null;
+    trDaily.getCell(emps.length + 3).numFmt = "#,##0";
+    trDaily.getCell(emps.length + 4).value = s.plan > 0 ? s.done - s.plan : null;
+    trDaily.getCell(emps.length + 4).numFmt = "#,##0";
+    trDaily.getCell(emps.length + 7).value = s.plan > 0 ? s.pct : null;
+    trDaily.getCell(emps.length + 7).numFmt = "0.00%";
+    trDaily.getCell(emps.length + 8).value = s.commissionPct;
+    trDaily.getCell(emps.length + 8).numFmt = "0.00%";
+    for (let j = 1; j <= lastCol; j++) {
+      const c = trDaily.getCell(j);
+      c.font = { bold: true, size: 11 };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
+      c.border = thinBorder();
+      c.alignment = { vertical: "middle", horizontal: j === 1 ? "left" : "right" };
+    }
+    if (s.plan > 0) {
+      trDaily.getCell(emps.length + 4).font = {
+        bold: true,
+        color: { argb: s.done >= s.plan ? "FF15803D" : "FFB91C1C" },
+      };
+    }
+
+    const incomeStart = totalRowIdx + 3;
+    ws.mergeCells(incomeStart, 1, incomeStart, 6);
     ws.getCell(incomeStart, 1).value = "Xodimlarning oylik daromadi";
-    ws.getCell(incomeStart, 1).font = { bold: true, size: 12, color: { argb: NAVY } };
+    ws.getCell(incomeStart, 1).font = { bold: true, size: 13, color: { argb: NAVY } };
     const ih = ws.getRow(incomeStart + 1);
-    ["Xodim", "Jami savdo (oy)", "Ulushi", "Oylik bajarish %", "Komissiya %", "Oylik daromad"].forEach((h, i) => (ih.getCell(i + 1).value = h));
+    ["Xodim", "Jami savdo (oy)", "Ulushi", "Oylik bajarish %", "Komissiya %", "Oylik daromad"].forEach(
+      (h, i) => (ih.getCell(i + 1).value = h),
+    );
     styleHeader(ih);
     emps.forEach((e, i) => {
       const r = ws.getRow(incomeStart + 2 + i);
       [e.fullName, e.total, e.sharePct, s.pct, e.commissionPct, e.income].forEach((v, j) => (r.getCell(j + 1).value = v));
+      styleMoneyRow(r, 1, 6, i % 2 === 1);
       r.getCell(2).numFmt = "#,##0";
       r.getCell(3).numFmt = "0.0%";
       r.getCell(4).numFmt = "0.00%";
-      r.getCell(5).numFmt = "0.0%";
+      r.getCell(5).numFmt = "0.00%";
       r.getCell(6).numFmt = "#,##0";
+      r.getCell(6).font = { bold: true, color: { argb: "FF15803D" } };
     });
     const tr = ws.getRow(incomeStart + 2 + emps.length);
     tr.getCell(1).value = "Jami";
@@ -841,11 +950,15 @@ router.get("/savdo-plan/export", requireAuth, async (req: AuthRequest, res): Pro
     tr.getCell(6).value = emps.reduce((sum, e) => sum + e.income, 0);
     tr.getCell(2).numFmt = "#,##0";
     tr.getCell(6).numFmt = "#,##0";
-    tr.font = { bold: true };
+    for (let j = 1; j <= 6; j++) {
+      tr.getCell(j).font = { bold: true };
+      tr.getCell(j).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
+      tr.getCell(j).border = thinBorder();
+    }
 
     const tierStart = incomeStart + emps.length + 5;
     ws.getCell(tierStart, 1).value = "Komissiya pog‘onalari";
-    ws.getCell(tierStart, 1).font = { bold: true, color: { argb: NAVY } };
+    ws.getCell(tierStart, 1).font = { bold: true, size: 12, color: { argb: NAVY } };
     const th = ws.getRow(tierStart + 1);
     th.getCell(1).value = "Bajarish % (dan)";
     th.getCell(2).value = "Komissiya %";
@@ -855,16 +968,22 @@ router.get("/savdo-plan/export", requireAuth, async (req: AuthRequest, res): Pro
       r.getCell(1).value = t.from;
       r.getCell(2).value = t.pct;
       r.getCell(1).numFmt = "0%";
-      r.getCell(2).numFmt = "0.0%";
+      r.getCell(2).numFmt = "0.00%";
+      styleMoneyRow(r, 1, 2, i % 2 === 1);
     });
 
-    ws.getColumn(1).width = 26;
-    for (let j = 2; j <= lastCol; j++) ws.getColumn(j).width = 15;
-    ws.views = [{ state: "frozen", xSplit: 1, ySplit: headRow }];
+    ws.getColumn(1).width = 28;
+    for (let j = 2; j <= lastCol; j++) ws.getColumn(j).width = j <= emps.length + 1 ? 14 : 13;
+    ws.views = [{ state: "frozen", xSplit: 1, ySplit: headRow, activeCell: "A11" }];
+    ws.autoFilter = {
+      from: { row: headRow, column: 1 },
+      to: { row: totalRowIdx - 1, column: lastCol },
+    };
 
     const buf = await wb.xlsx.writeBuffer();
+    const safeName = branch.name.replace(/[^\p{L}\p{N}]+/gu, "_").slice(0, 40);
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="savdo-plan_${branch.id}_${month}.xlsx"`);
+    res.setHeader("Content-Disposition", `attachment; filename="savdo_${safeName}_${month}.xlsx"`);
     res.send(Buffer.from(buf));
   } catch (err) {
     console.error("GET /savdo-plan/export", err);

@@ -5,7 +5,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
-  Download,
+  FileSpreadsheet,
   Info,
   Lock,
   PencilLine,
@@ -81,12 +81,13 @@ function SheetBody({
           {sheet.fullView ? (
             <Button
               size="sm"
-              variant="outline"
               disabled={exporting}
+              className="h-9 gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
               onClick={async () => {
                 setExporting(true);
                 try {
                   await downloadSavdoExcel(sheet.branch.id, month, sheet.branch.name);
+                  toast({ title: "Excel yuklandi ✓", description: `${sheet.branch.name} · ${monthLabel(month)}` });
                 } catch (e) {
                   toast({ title: "Excel yuklanmadi", description: (e as Error).message, variant: "destructive" });
                 } finally {
@@ -94,8 +95,8 @@ function SheetBody({
                 }
               }}
             >
-              <Download className="mr-1.5 h-3.5 w-3.5" />
-              Excel
+              {exporting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
+              Excel yuklab olish
             </Button>
           ) : null}
           <Button size="sm" variant="outline" onClick={onRefresh} disabled={refreshing} title="Yangilash">
@@ -595,13 +596,28 @@ function DailyTable({ sheet, month }: { sheet: SavdoSheet; month: string }) {
   const self = sheet.viewerEmployeeId;
   const cols = sheet.fullView ? sheet.employees : sheet.employees.filter((e) => e.id === self);
   const canGrid = sheet.editAnyDate && s.status !== "future" && cols.length > 0;
+  const canExcel = sheet.fullView;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft>({});
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     setEditing(false);
     setDraft({});
   }, [sheet.branch.id, month]);
+
+  async function onExcel() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await downloadSavdoExcel(sheet.branch.id, month, sheet.branch.name);
+      toast({ title: "Excel yuklandi ✓", description: `${sheet.branch.name} · ${monthLabel(month)}` });
+    } catch (e) {
+      toast({ title: "Excel yuklanmadi", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const editableDay = (date: string) => editing && date <= sheet.today;
   const cellValue = (date: string, id: number, original: number | undefined) => {
@@ -656,10 +672,23 @@ function DailyTable({ sheet, month }: { sheet: SavdoSheet; month: string }) {
         </span>
       }
       right={
-        <div className="flex items-center gap-2">
-          <span className="hidden text-[11px] text-muted-foreground sm:inline">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="hidden text-[11px] text-muted-foreground lg:inline">
             {sheet.fullView ? "Har bir xodim alohida" : "Siz va filial jami"}
           </span>
+          {canExcel ? (
+            <Button
+              size="sm"
+              disabled={exporting}
+              className="h-8 gap-1.5 rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+              onClick={() => void onExcel()}
+              title="To‘liq jadvalni Excelga yuklab olish"
+            >
+              {exporting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">Excel yuklab olish</span>
+              <span className="sm:hidden">Excel</span>
+            </Button>
+          ) : null}
           {canGrid ? (
             editing ? (
               <>
