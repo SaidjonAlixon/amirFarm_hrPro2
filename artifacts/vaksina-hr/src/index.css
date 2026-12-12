@@ -735,11 +735,32 @@
   border-bottom-color: rgb(51 65 85 / 0.7);
 }
 
-/* Savdo plan — Excel «magnit» sarlavha: scroll faqat ma’lumot, thead/tfoot qotib turadi */
+/* Savdo plan — card ichida scroll; thead/tfoot Excel «magnit» */
 .savdo-grid-scroll {
+  height: min(420px, 52vh);
+  max-height: min(420px, 52vh);
   overflow: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+
+.savdo-grid-scroll--branches {
+  height: min(480px, 58vh);
+  max-height: min(480px, 58vh);
+}
+
+.savdo-grid-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.savdo-grid-scroll::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.28);
+  border-radius: 999px;
+}
+.savdo-grid-scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .savdo-grid {
@@ -752,18 +773,20 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background-color: hsl(var(--muted));
+  background-color: #f1f5f9;
   color: hsl(var(--muted-foreground));
+  font-weight: 700;
+  letter-spacing: 0.02em;
   box-shadow:
     inset 0 -1px 0 hsl(var(--border)),
-    0 6px 14px -10px rgb(15 23 42 / 0.28);
+    0 8px 16px -12px rgb(15 23 42 / 0.35);
 }
 
 .dark .savdo-grid thead th {
-  background-color: hsl(222 47% 11%);
+  background-color: #0f172a;
   box-shadow:
     inset 0 -1px 0 rgb(51 65 85 / 0.9),
-    0 6px 14px -10px rgb(0 0 0 / 0.45);
+    0 8px 16px -12px rgb(0 0 0 / 0.5);
 }
 
 .savdo-grid thead th.savdo-grid__pin-x {
@@ -771,49 +794,85 @@
   z-index: 30;
   box-shadow:
     inset 0 -1px 0 hsl(var(--border)),
-    4px 0 12px -6px rgb(15 23 42 / 0.22),
-    0 6px 14px -10px rgb(15 23 42 / 0.28);
+    6px 0 14px -8px rgb(15 23 42 / 0.28),
+    0 8px 16px -12px rgb(15 23 42 / 0.35);
 }
 
 .dark .savdo-grid thead th.savdo-grid__pin-x {
   box-shadow:
     inset 0 -1px 0 rgb(51 65 85 / 0.9),
-    4px 0 12px -6px rgb(0 0 0 / 0.4),
-    0 6px 14px -10px rgb(0 0 0 / 0.45);
+    6px 0 14px -8px rgb(0 0 0 / 0.45),
+    0 8px 16px -12px rgb(0 0 0 / 0.5);
 }
 
 .savdo-grid tbody td.savdo-grid__pin-x {
   position: sticky;
   left: 0;
   z-index: 10;
-  background-color: hsl(var(--card));
-  box-shadow: 4px 0 12px -6px rgb(15 23 42 / 0.14);
+  background-color: #ffffff;
+  box-shadow: 6px 0 14px -8px rgb(15 23 42 / 0.16);
 }
 
 .dark .savdo-grid tbody td.savdo-grid__pin-x {
   background-color: hsl(var(--card));
-  box-shadow: 4px 0 12px -6px rgb(0 0 0 / 0.35);
+  box-shadow: 6px 0 14px -8px rgb(0 0 0 / 0.4);
 }
 
-.savdo-grid tbody tr.savdo-grid__today td.savdo-grid__pin-x {
-  background-color: color-mix(in oklab, hsl(var(--primary)) 8%, hsl(var(--card)));
+.savdo-grid tbody tr:nth-child(even) td:not(.savdo-grid__pin-x) {
+  background-color: rgb(248 250 252 / 0.85);
+}
+
+.dark .savdo-grid tbody tr:nth-child(even) td:not(.savdo-grid__pin-x) {
+  background-color: rgb(15 23 42 / 0.35);
+}
+
+.savdo-grid tbody tr:nth-child(even) td.savdo-grid__pin-x {
+  background-color: #f8fafc;
+}
+
+.dark .savdo-grid tbody tr:nth-child(even) td.savdo-grid__pin-x {
+  background-color: hsl(222 47% 12%);
+}
+
+.savdo-grid tbody tr:hover td:not(.savdo-grid__pin-x) {
+  background-color: rgb(241 245 249 / 0.95);
+}
+
+.dark .savdo-grid tbody tr:hover td:not(.savdo-grid__pin-x) {
+  background-color: rgb(30 41 59 / 0.55);
+}
+
+.savdo-grid tbody tr:hover td.savdo-grid__pin-x {
+  background-color: #f1f5f9;
+}
+
+.dark .savdo-grid tbody tr:hover td.savdo-grid__pin-x {
+  background-color: hsl(222 47% 14%);
+}
+
+.savdo-grid tbody tr.savdo-grid__today td {
+  background-color: color-mix(in oklab, hsl(var(--primary)) 7%, white) !important;
+}
+
+.dark .savdo-grid tbody tr.savdo-grid__today td {
+  background-color: color-mix(in oklab, hsl(var(--primary)) 14%, hsl(var(--card))) !important;
 }
 
 .savdo-grid tfoot td {
   position: sticky;
   bottom: 0;
   z-index: 20;
-  background-color: hsl(var(--muted));
+  background-color: #e2e8f0;
   box-shadow:
     inset 0 1px 0 hsl(var(--border)),
-    0 -6px 14px -10px rgb(15 23 42 / 0.22);
+    0 -8px 16px -12px rgb(15 23 42 / 0.28);
 }
 
 .dark .savdo-grid tfoot td {
-  background-color: hsl(222 47% 11%);
+  background-color: #0f172a;
   box-shadow:
     inset 0 1px 0 rgb(51 65 85 / 0.9),
-    0 -6px 14px -10px rgb(0 0 0 / 0.4);
+    0 -8px 16px -12px rgb(0 0 0 / 0.45);
 }
 
 .savdo-grid tfoot td.savdo-grid__pin-x {
@@ -821,15 +880,15 @@
   z-index: 30;
   box-shadow:
     inset 0 1px 0 hsl(var(--border)),
-    4px 0 12px -6px rgb(15 23 42 / 0.22),
-    0 -6px 14px -10px rgb(15 23 42 / 0.22);
+    6px 0 14px -8px rgb(15 23 42 / 0.22),
+    0 -8px 16px -12px rgb(15 23 42 / 0.28);
 }
 
 .dark .savdo-grid tfoot td.savdo-grid__pin-x {
   box-shadow:
     inset 0 1px 0 rgb(51 65 85 / 0.9),
-    4px 0 12px -6px rgb(0 0 0 / 0.4),
-    0 -6px 14px -10px rgb(0 0 0 / 0.4);
+    6px 0 14px -8px rgb(0 0 0 / 0.4),
+    0 -8px 16px -12px rgb(0 0 0 / 0.45);
 }
 
 .analytics-table tbody tr {

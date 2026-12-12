@@ -633,7 +633,7 @@ function DailyTable({ sheet, month }: { sheet: SavdoSheet; month: string }) {
   });
 
   const visibleDays = editing ? sheet.days.filter((d) => d.date <= sheet.today) : sheet.days.filter((d) => !d.isFuture || d.hasData);
-  const cell = "whitespace-nowrap px-3 py-2 text-center tabular-nums";
+  const cell = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const todayRowRef = useRef<HTMLTableRowElement>(null);
@@ -641,13 +641,14 @@ function DailyTable({ sheet, month }: { sheet: SavdoSheet; month: string }) {
     const box = scrollRef.current;
     const row = todayRowRef.current;
     if (!box || !row) return;
-    box.scrollTop = Math.max(0, row.offsetTop - box.clientHeight + row.offsetHeight * 3);
+    box.scrollTop = Math.max(0, row.offsetTop - Math.max(48, box.clientHeight / 2));
   }, [sheet.branch.id, month, editing]);
 
   return (
     <Panel
       title="Kundalik savdo jadvali"
       icon={CalendarDays}
+      className="overflow-hidden"
       center={
         <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-sky-500 px-3.5 py-1 text-xs font-semibold text-white shadow-sm">
           <CalendarDays className="h-3.5 w-3.5" />
@@ -695,22 +696,18 @@ function DailyTable({ sheet, month }: { sheet: SavdoSheet; month: string }) {
           Jadval rejimi: istalgan o‘tgan kun va xodim katagiga summa yozing, 0 — o‘chiradi. Oxirida «Hammasini saqlash»ni bosing.
         </p>
       ) : null}
-      {/* maxHeight: ~15 kun ko‘rinadi; sarlavha/jami sticky — Excel magnit */}
-      <div
-        ref={scrollRef}
-        className="savdo-grid-scroll"
-        style={{ maxHeight: 44 + 15 * 48 + 42 }}
-      >
+      {/* Card ichida fixed balandlik + sticky sarlavha */}
+      <div ref={scrollRef} className="savdo-grid-scroll">
         <table className="savdo-grid min-w-[960px] text-[13px]">
-          <thead className="whitespace-nowrap text-[11px] font-semibold">
-            <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-center">
+          <thead className="whitespace-nowrap text-[11px]">
+            <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-right">
               <th className="savdo-grid__pin-x !text-left">Kun</th>
               {cols.map((e) => (
-                <th key={e.id} title={e.fullName} className="text-foreground">
+                <th key={e.id} title={e.fullName} className="!text-center text-foreground">
                   {e.id === self ? "Mening savdom" : shortName(e.fullName)}
                 </th>
               ))}
-              <th>Kunlik jami</th>
+              <th className="text-foreground">Kunlik jami</th>
               <th>Kunlik plan</th>
               <th>Farq</th>
               <th>Kun %</th>
@@ -732,14 +729,14 @@ function DailyTable({ sheet, month }: { sheet: SavdoSheet; month: string }) {
                   key={d.date}
                   ref={d.isToday ? todayRowRef : undefined}
                   className={cn(
-                    "h-12 border-b border-border/60",
-                    d.isToday && "savdo-grid__today bg-primary/5",
+                    "h-11 border-b border-border/50",
+                    d.isToday && "savdo-grid__today",
                     !d.hasData && !editRow && "text-muted-foreground",
                   )}
                 >
                   <td className="savdo-grid__pin-x whitespace-nowrap px-3 py-1.5 text-left">
                     <div className="text-[13px] font-semibold leading-tight text-sky-700 dark:text-sky-300">{dayLabel(d.date)}</div>
-                    <div className="flex items-center gap-1.5 text-[11px] leading-tight text-violet-600 dark:text-violet-300">
+                    <div className="flex items-center gap-1.5 text-[11px] leading-tight text-violet-600/90 dark:text-violet-300">
                       {weekdayLabel(d.date)}
                       {d.isToday ? (
                         <span className="rounded-full bg-primary px-1.5 py-px text-[9px] font-semibold text-primary-foreground">bugun</span>
@@ -754,7 +751,7 @@ function DailyTable({ sheet, month }: { sheet: SavdoSheet; month: string }) {
                           onChange={(n) => setDraft((p) => ({ ...p, [dkey(d.date, e.id)]: n }))}
                           placeholder="—"
                           className={cn(
-                            "h-8 min-w-[110px] px-2 text-center text-xs",
+                            "h-8 min-w-[110px] px-2 text-right text-xs",
                             dkey(d.date, e.id) in draft &&
                               (draft[dkey(d.date, e.id)] ?? 0) !== (d.byEmployee[e.id] ?? 0) &&
                               "border-primary bg-primary/5",
@@ -790,7 +787,7 @@ function DailyTable({ sheet, month }: { sheet: SavdoSheet; month: string }) {
           </tbody>
           <tfoot className="text-[13px] font-bold">
             <tr>
-              <td className="savdo-grid__pin-x px-3 py-2 text-left">Jami</td>
+              <td className="savdo-grid__pin-x px-3 py-2.5 text-left">Jami</td>
               {cols.map((e) => (
                 <td key={e.id} className={cell}>{formatMoney(e.total)}</td>
               ))}
