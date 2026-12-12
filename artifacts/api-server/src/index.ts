@@ -41,14 +41,14 @@ if (!isVercel) {
     }
 
     logger.info({ port }, "Server listening");
-    // Lokatsiya boti faqat so‘rovga javob beradi — fon ishlari o‘chiq bo‘lsa ham ishlaydi
-    startFilialBotPollingJob();
-    startPharmacistApplyBotPolling();
-    // Sinov serveri (prod bazaning nusxasi) haqiqiy xodimlarga eslatma yubormasin
+    // Sinov/lokal: prod bot/eslatmalarga halaqit bermaslik
     if (process.env.BACKGROUND_JOBS === "0") {
-      logger.warn("BACKGROUND_JOBS=0 — fon ishlari o‘chirilgan");
+      logger.warn("BACKGROUND_JOBS=0 — fon ishlari va bot polling o‘chirilgan");
       return;
     }
+    // Lokatsiya boti — faqat productionda (BACKGROUND_JOBS != 0)
+    startFilialBotPollingJob();
+    startPharmacistApplyBotPolling();
     startVacancyReminderJob();
     startDavomatReminderJob();
     startTaskReminderJob();

@@ -120,26 +120,26 @@ export function AdminOverview({ month, onOpenBranch }: { month: string; onOpenBr
         <p className="border-b px-4 py-1.5 text-[11px] text-muted-foreground">
           Oylik planni shu yerning o‘zida kiriting — Enter yoki maydondan chiqqanda saqlanadi. O‘tgan kunlarni kiritish uchun filialni oching.
         </p>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1200px] text-[13px]">
-            <thead className="bg-muted/50 text-[10px] uppercase tracking-wide text-muted-foreground">
+        <div className="savdo-grid-scroll" style={{ maxHeight: "min(70vh, 720px)" }}>
+          <table className="savdo-grid min-w-[1200px] text-[13px]">
+            <thead className="text-[10px] uppercase tracking-wide">
               <tr>
-                <th className="px-3 py-2 text-left">Filial</th>
-                <th className="w-[170px] px-3 py-2 text-right">Oylik plan</th>
-                <th className="px-3 py-2 text-right">Bajarildi</th>
-                <th className="w-[160px] px-3 py-2 text-left">Bajarish / sur’at</th>
-                <th className="px-3 py-2 text-right">{current ? "Bugun" : "O‘rtacha/kun"}</th>
-                <th className="px-3 py-2 text-right">Kerak/kun</th>
-                <th className="px-3 py-2 text-right">Prognoz</th>
-                <th className="px-3 py-2 text-right">Komissiya</th>
-                <th className="px-3 py-2 text-left">Oxirgi kiritish</th>
-                <th className="px-3 py-2" />
+                <th className="savdo-grid__pin-x px-3 py-2.5 text-left">Filial</th>
+                <th className="w-[170px] px-3 py-2.5 text-right">Oylik plan</th>
+                <th className="px-3 py-2.5 text-right">Bajarildi</th>
+                <th className="w-[160px] px-3 py-2.5 text-left">Bajarish / sur’at</th>
+                <th className="px-3 py-2.5 text-right">{current ? "Bugun" : "O‘rtacha/kun"}</th>
+                <th className="px-3 py-2.5 text-right">Kerak/kun</th>
+                <th className="px-3 py-2.5 text-right">Prognoz</th>
+                <th className="px-3 py-2.5 text-right">Komissiya</th>
+                <th className="px-3 py-2.5 text-left">Oxirgi kiritish</th>
+                <th className="px-3 py-2.5" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/60 whitespace-nowrap">
+            <tbody className="whitespace-nowrap">
               {d.rows.map((r) => (
-                <tr key={r.branchId} className="hover:bg-muted/30">
-                  <td className="px-3 py-2">
+                <tr key={r.branchId} className="border-b border-border/60 hover:bg-muted/30">
+                  <td className="savdo-grid__pin-x px-3 py-2">
                     <p className="font-semibold text-foreground">{r.name}</p>
                     <p className="text-[10px] text-muted-foreground">
                       {r.managerName} · {r.sellers} xodim kiritgan
@@ -212,15 +212,15 @@ export function AdminOverview({ month, onOpenBranch }: { month: string; onOpenBr
                 </tr>
               ))}
             </tbody>
-            <tfoot className="whitespace-nowrap bg-muted/50 text-[13px] font-bold">
+            <tfoot className="whitespace-nowrap text-[13px] font-bold">
               <tr>
-                <td className="px-3 py-2">Jami tarmoq</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatMoney(t.plan)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatMoney(t.done)}</td>
-                <td className={cn("px-3 py-2", pctTone(t.pct).text)}>{t.plan > 0 ? pctText(t.pct) : "—"}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{current ? formatMoney(t.todayTotal) : ""}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{t.plan > 0 ? formatMoney(t.neededPerDay) : "—"}</td>
-                <td className="px-3 py-2 text-right">{t.plan > 0 ? pctText(t.projectedPct) : "—"}</td>
+                <td className="savdo-grid__pin-x px-3 py-2.5">Jami tarmoq</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{formatMoney(t.plan)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{formatMoney(t.done)}</td>
+                <td className={cn("px-3 py-2.5", pctTone(t.pct).text)}>{t.plan > 0 ? pctText(t.pct) : "—"}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{current ? formatMoney(t.todayTotal) : ""}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{t.plan > 0 ? formatMoney(t.neededPerDay) : "—"}</td>
+                <td className="px-3 py-2.5 text-right">{t.plan > 0 ? pctText(t.projectedPct) : "—"}</td>
                 <td colSpan={3} />
               </tr>
             </tfoot>

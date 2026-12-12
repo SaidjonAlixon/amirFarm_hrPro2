@@ -735,6 +735,103 @@
   border-bottom-color: rgb(51 65 85 / 0.7);
 }
 
+/* Savdo plan — Excel «magnit» sarlavha: scroll faqat ma’lumot, thead/tfoot qotib turadi */
+.savdo-grid-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.savdo-grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.savdo-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  box-shadow:
+    inset 0 -1px 0 hsl(var(--border)),
+    0 6px 14px -10px rgb(15 23 42 / 0.28);
+}
+
+.dark .savdo-grid thead th {
+  background-color: hsl(222 47% 11%);
+  box-shadow:
+    inset 0 -1px 0 rgb(51 65 85 / 0.9),
+    0 6px 14px -10px rgb(0 0 0 / 0.45);
+}
+
+.savdo-grid thead th.savdo-grid__pin-x {
+  left: 0;
+  z-index: 30;
+  box-shadow:
+    inset 0 -1px 0 hsl(var(--border)),
+    4px 0 12px -6px rgb(15 23 42 / 0.22),
+    0 6px 14px -10px rgb(15 23 42 / 0.28);
+}
+
+.dark .savdo-grid thead th.savdo-grid__pin-x {
+  box-shadow:
+    inset 0 -1px 0 rgb(51 65 85 / 0.9),
+    4px 0 12px -6px rgb(0 0 0 / 0.4),
+    0 6px 14px -10px rgb(0 0 0 / 0.45);
+}
+
+.savdo-grid tbody td.savdo-grid__pin-x {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  background-color: hsl(var(--card));
+  box-shadow: 4px 0 12px -6px rgb(15 23 42 / 0.14);
+}
+
+.dark .savdo-grid tbody td.savdo-grid__pin-x {
+  background-color: hsl(var(--card));
+  box-shadow: 4px 0 12px -6px rgb(0 0 0 / 0.35);
+}
+
+.savdo-grid tbody tr.savdo-grid__today td.savdo-grid__pin-x {
+  background-color: color-mix(in oklab, hsl(var(--primary)) 8%, hsl(var(--card)));
+}
+
+.savdo-grid tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  background-color: hsl(var(--muted));
+  box-shadow:
+    inset 0 1px 0 hsl(var(--border)),
+    0 -6px 14px -10px rgb(15 23 42 / 0.22);
+}
+
+.dark .savdo-grid tfoot td {
+  background-color: hsl(222 47% 11%);
+  box-shadow:
+    inset 0 1px 0 rgb(51 65 85 / 0.9),
+    0 -6px 14px -10px rgb(0 0 0 / 0.4);
+}
+
+.savdo-grid tfoot td.savdo-grid__pin-x {
+  left: 0;
+  z-index: 30;
+  box-shadow:
+    inset 0 1px 0 hsl(var(--border)),
+    4px 0 12px -6px rgb(15 23 42 / 0.22),
+    0 -6px 14px -10px rgb(15 23 42 / 0.22);
+}
+
+.dark .savdo-grid tfoot td.savdo-grid__pin-x {
+  box-shadow:
+    inset 0 1px 0 rgb(51 65 85 / 0.9),
+    4px 0 12px -6px rgb(0 0 0 / 0.4),
+    0 -6px 14px -10px rgb(0 0 0 / 0.4);
+}
+
 .analytics-table tbody tr {
   @apply border-b border-border/60 transition-colors hover:bg-muted/25;
 }
