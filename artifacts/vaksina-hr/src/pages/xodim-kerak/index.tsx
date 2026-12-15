@@ -624,7 +624,12 @@ export default function XodimKerakPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 px-3 py-4 pb-28 sm:space-y-6 sm:px-6 sm:py-6">
+    <div
+      className={cn(
+        "mx-auto w-full space-y-5 px-3 py-4 pb-28 sm:space-y-6 sm:px-5 sm:py-6 lg:px-6",
+        tab === "ariza" ? "max-w-[1400px]" : "max-w-6xl",
+      )}
+    >
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -634,7 +639,7 @@ export default function XodimKerakPage() {
             <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
               Xodim kerak
             </h1>
-            <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
+            <p className="mt-0.5 max-w-3xl text-sm leading-snug text-muted-foreground">
               {isRecruiter
                 ? "Ochiq, topilgan va rad etilgan arizalar — botdagi bilan bir xil ma’lumot."
                 : isHr
@@ -706,7 +711,7 @@ export default function XodimKerakPage() {
             hint="Birinchi yuborilgan yuqorida, oxirgisi pastida."
           />
         ) : (
-          <div className="space-y-3">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-2">
             {list.map((n, i) => (
               <NeedCard
                 key={n.id}

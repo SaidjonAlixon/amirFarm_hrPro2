@@ -177,192 +177,285 @@ export function PharmacistApplyPanel() {
     }
   };
 
+  const statusClass = (status: string) => {
+    switch (status) {
+      case "draft":
+        return "bg-slate-100 text-slate-700 ring-slate-200";
+      case "submitted":
+        return "bg-amber-100 text-amber-950 ring-amber-200";
+      case "viewed":
+        return "bg-emerald-100 text-emerald-900 ring-emerald-200";
+      case "reviewing":
+        return "bg-sky-100 text-sky-950 ring-sky-200";
+      case "interview":
+        return "bg-violet-100 text-violet-950 ring-violet-200";
+      case "approved":
+      case "hired":
+        return "bg-teal-100 text-teal-950 ring-teal-200";
+      case "rejected":
+      case "withdrawn":
+        return "bg-rose-100 text-rose-900 ring-rose-200";
+      default:
+        return "bg-sky-100 text-sky-900 ring-sky-200";
+    }
+  };
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">Farmasevt arizalar</h2>
-          <p className="text-sm text-muted-foreground">
-            24 soatlik bir martalik link, anketa, PDF va Telegram guruh.
-          </p>
+    <div className="w-full space-y-4">
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+              Farmasevt arizalar
+            </h2>
+            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+              Nomzodga 24 soatlik bir martalik link bering → anketa to‘ldiriladi → obyektivka PDF
+              Telegram guruhga boradi. Shu yerda ochib ko‘ring, status qo‘ying yoki savollarni tahrirlang.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 xl:justify-end">
+            <Button
+              type="button"
+              size="sm"
+              className="h-9 bg-sky-700 text-white hover:bg-sky-800"
+              onClick={() => setQuestionsOpen(true)}
+            >
+              <ListChecks className="mr-1.5 h-4 w-4" />
+              Anketa savollari
+            </Button>
+            <Button type="button" variant="outline" size="sm" className="h-9" onClick={() => setSettingsOpen(true)}>
+              <Settings2 className="mr-1.5 h-4 w-4" />
+              Telegram sozlamalari
+            </Button>
+            <Button type="button" size="sm" className="h-9" onClick={onCreate} disabled={createInvite.isPending}>
+              {createInvite.isPending ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              ) : (
+                <Link2 className="mr-1.5 h-4 w-4" />
+              )}
+              Yangi link
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            className="bg-sky-700 text-white hover:bg-sky-800"
-            onClick={() => setQuestionsOpen(true)}
-          >
-            <ListChecks className="mr-1.5 h-4 w-4" />
-            Anketa savollari
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
-            <Settings2 className="mr-1.5 h-4 w-4" />
-            Telegram sozlamalari
-          </Button>
-          <Button type="button" size="sm" onClick={onCreate} disabled={createInvite.isPending}>
-            {createInvite.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Link2 className="mr-1.5 h-4 w-4" />}
-            Yangi link
-          </Button>
+
+        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50/90 px-3.5 py-3 dark:border-sky-900 dark:bg-sky-950/30">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-sky-950 dark:text-sky-100">1. Anketa savollari</p>
+              <p className="text-[12px] leading-snug text-sky-900/80 dark:text-sky-200/80">
+                Kasbiy / vaziyatli / munosabat — qo‘shish, o‘zgartirish, o‘chirish. Saqlangach yangi
+                arizalarda chiqadi.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-9 shrink-0 border-sky-300 bg-white"
+              onClick={() => setQuestionsOpen(true)}
+            >
+              <ListChecks className="mr-1.5 h-4 w-4" />
+              Savollar
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-3 dark:border-emerald-900 dark:bg-emerald-950/25">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-100">2. Yangi ariza linki</p>
+              <p className="text-[12px] leading-snug text-emerald-900/80 dark:text-emerald-200/80">
+                24 soat, 1 marta. Link buferga nusxa olinadi — nomzodga yuboring.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              className="h-9 shrink-0 bg-emerald-700 text-white hover:bg-emerald-800"
+              onClick={onCreate}
+              disabled={createInvite.isPending}
+            >
+              {createInvite.isPending ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              ) : (
+                <Link2 className="mr-1.5 h-4 w-4" />
+              )}
+              Link yaratish
+            </Button>
+          </div>
         </div>
+
+        {lastUrl ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-300/60 bg-white px-3 py-2.5 text-sm dark:bg-background">
+            <Check className="h-4 w-4 shrink-0 text-emerald-700" />
+            <span className="text-xs font-semibold text-emerald-800">Tayyor link:</span>
+            <code className="min-w-0 flex-1 truncate text-xs">{lastUrl}</code>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8"
+              onClick={() => {
+                void navigator.clipboard.writeText(lastUrl);
+                toast({ title: "Nusxa olindi" });
+              }}
+            >
+              <Copy className="mr-1 h-3.5 w-3.5" />
+              Nusxa
+            </Button>
+          </div>
+        ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50/90 px-3 py-2.5 dark:border-sky-900 dark:bg-sky-950/30">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-sky-950 dark:text-sky-100">Anketa savollarini boshqarish</p>
-          <p className="text-[12px] text-sky-900/80 dark:text-sky-200/80">
-            Kasbiy, vaziyatli va munosabat savollarini qo‘shish, tahrirlash yoki o‘chirish. Saqlangach yangi
-            arizalarda amal qiladi.
-          </p>
-        </div>
-        <Button type="button" size="sm" variant="outline" className="shrink-0 border-sky-300 bg-white" onClick={() => setQuestionsOpen(true)}>
-          <ListChecks className="mr-1.5 h-4 w-4" />
-          Savollarni ochish
-        </Button>
-      </div>
-
-      {lastUrl ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-300/50 bg-emerald-50/80 px-3 py-2 text-sm dark:border-emerald-800 dark:bg-emerald-950/30">
-          <Check className="h-4 w-4 text-emerald-700" />
-          <code className="max-w-full flex-1 truncate text-xs">{lastUrl}</code>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-8"
-            onClick={() => {
-              void navigator.clipboard.writeText(lastUrl);
-              toast({ title: "Nusxa olindi" });
-            }}
-          >
-            <Copy className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      ) : null}
-
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {[
-          { label: "Linklar", value: inv?.total },
-          { label: "Ochiq", value: inv?.open },
-          { label: "Topshirilgan", value: a?.submitted },
-          { label: "Ko‘rilgan", value: a?.viewed },
-          { label: "Ma’qullangan", value: a?.approved },
-          { label: "Rad", value: a?.rejected },
+          { label: "Jami linklar", value: inv?.total, hint: "Yaratilgan" },
+          { label: "Ochiq link", value: inv?.open, hint: "Hali ishlatilmagan" },
+          { label: "Yangi topshirilgan", value: a?.submitted, hint: "Ko‘rilmagan" },
+          { label: "Ko‘rilgan", value: a?.viewed, hint: "Ochib ko‘rilgan" },
+          { label: "Ma’qullangan", value: a?.approved, hint: "Qabul" },
+          { label: "Rad etilgan", value: a?.rejected, hint: "Rad" },
         ].map((c) => (
-          <div key={c.label} className="rounded-xl border border-border bg-card px-3 py-2.5">
-            <p className="text-[11px] font-medium text-muted-foreground">{c.label}</p>
-            <p className="text-xl font-bold tabular-nums text-foreground">
+          <div key={c.label} className="rounded-xl border border-border bg-card px-3.5 py-3 shadow-sm">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {c.label}
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
               {analytics.isLoading ? "…" : c.value ?? 0}
             </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">{c.hint}</p>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Qidiruv: F.I.Sh., telefon, №"
-          className="h-9 max-w-xs"
-        />
-        <select
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-        >
-          <option value="all">Barcha status</option>
-          {Object.entries(STATUS_LABEL).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-        <Button type="button" variant="ghost" size="sm" onClick={() => apps.refetch()}>
-          <RefreshCw className="h-4 w-4" />
-        </Button>
-      </div>
-
-      {apps.isLoading ? (
-        <Skeleton className="h-40 w-full" />
-      ) : items.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          Hali ariza yo‘q. «Yangi link» bering.
-        </p>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b bg-muted/40 text-[11px] uppercase text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2">№</th>
-                <th className="px-3 py-2">F.I.Sh.</th>
-                <th className="px-3 py-2">Telefon</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">Topshirildi</th>
-                <th className="px-3 py-2" />
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {items.map((row) => (
-                <tr key={row.id as number} className="hover:bg-muted/30">
-                  <td className="px-3 py-2 font-mono text-xs">{String(row.applicationNo)}</td>
-                  <td className="px-3 py-2 font-medium">{String(row.fullName || "—")}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{String(row.phone || "—")}</td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                        row.status === "submitted"
-                          ? "bg-amber-100 text-amber-900"
-                          : row.status === "draft"
-                            ? "bg-slate-100 text-slate-600"
-                            : "bg-sky-100 text-sky-900",
-                      )}
-                    >
-                      {STATUS_LABEL[String(row.status)] || String(row.status)}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">{fmt(row.submittedAt as string)}</td>
-                  <td className="px-3 py-2 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-8"
-                        onClick={() => setSelectedId(Number(row.id))}
-                      >
-                        Ochish
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-8 border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
-                        disabled={deleteApp.isPending}
-                        onClick={() => {
-                          const no = String(row.applicationNo || row.id);
-                          if (!window.confirm(`${no} arizasini o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.`)) return;
-                          deleteApp.mutate(Number(row.id), {
-                            onSuccess: () => {
-                              if (selectedId === Number(row.id)) setSelectedId(null);
-                              toast({ title: "Ariza o‘chirildi", description: no });
-                            },
-                            onError: (e: Error) =>
-                              toast({ title: "O‘chirilmadi", description: e.message, variant: "destructive" }),
-                          });
-                        }}
-                      >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" />
-                        O‘chirish
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-border bg-muted/20 px-3 py-3 sm:flex-row sm:items-center sm:px-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-foreground">Arizalar ro‘yxati</p>
+            <p className="text-[12px] text-muted-foreground">
+              {items.length} ta ko‘rsatilmoqda · Ochish — obyektivka (3×4 + PDF)
+            </p>
+          </div>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Qidiruv: F.I.Sh., telefon, №"
+              className="h-9 w-full min-w-[220px] sm:w-72"
+            />
+            <select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="h-9 min-w-[160px] rounded-md border border-input bg-background px-2.5 text-sm"
+            >
+              <option value="all">Barcha status</option>
+              {Object.entries(STATUS_LABEL).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
               ))}
-            </tbody>
-          </table>
+            </select>
+            <Button type="button" variant="outline" size="sm" className="h-9" onClick={() => apps.refetch()}>
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              Yangilash
+            </Button>
+          </div>
         </div>
-      )}
+
+        {apps.isLoading ? (
+          <div className="p-4">
+            <Skeleton className="h-48 w-full" />
+          </div>
+        ) : items.length === 0 ? (
+          <p className="p-10 text-center text-sm text-muted-foreground">
+            Hali ariza yo‘q. Yuqoridan «Link yaratish» bosing.
+          </p>
+        ) : (
+          <div className="max-h-[min(70vh,720px)] overflow-auto">
+            <table className="w-full min-w-[960px] table-fixed text-left text-sm">
+              <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-[11px] uppercase tracking-wide text-muted-foreground backdrop-blur">
+                <tr>
+                  <th className="w-[140px] px-4 py-3 font-semibold">№</th>
+                  <th className="px-4 py-3 font-semibold">F.I.Sh.</th>
+                  <th className="w-[160px] px-4 py-3 font-semibold">Telefon</th>
+                  <th className="w-[160px] px-4 py-3 font-semibold">Status</th>
+                  <th className="w-[170px] px-4 py-3 font-semibold">Topshirildi</th>
+                  <th className="w-[220px] px-4 py-3 text-right font-semibold">Amallar</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {items.map((row) => (
+                  <tr key={row.id as number} className="hover:bg-muted/35">
+                    <td className="px-4 py-3 align-middle font-mono text-xs text-foreground">
+                      {String(row.applicationNo)}
+                    </td>
+                    <td className="px-4 py-3 align-middle font-medium text-foreground">
+                      <span className="line-clamp-2">{String(row.fullName || "—")}</span>
+                    </td>
+                    <td className="px-4 py-3 align-middle whitespace-nowrap text-muted-foreground">
+                      {String(row.phone || "—")}
+                    </td>
+                    <td className="px-4 py-3 align-middle">
+                      <span
+                        className={cn(
+                          "inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset",
+                          statusClass(String(row.status)),
+                        )}
+                      >
+                        {STATUS_LABEL[String(row.status)] || String(row.status)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 align-middle text-xs text-muted-foreground">
+                      {fmt(row.submittedAt as string)}
+                    </td>
+                    <td className="px-4 py-3 align-middle">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8"
+                          onClick={() => setSelectedId(Number(row.id))}
+                        >
+                          Ochish
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                          disabled={deleteApp.isPending}
+                          onClick={() => {
+                            const no = String(row.applicationNo || row.id);
+                            if (
+                              !window.confirm(
+                                `${no} arizasini o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.`,
+                              )
+                            )
+                              return;
+                            deleteApp.mutate(Number(row.id), {
+                              onSuccess: () => {
+                                if (selectedId === Number(row.id)) setSelectedId(null);
+                                toast({ title: "Ariza o‘chirildi", description: no });
+                              },
+                              onError: (e: Error) =>
+                                toast({
+                                  title: "O‘chirilmadi",
+                                  description: e.message,
+                                  variant: "destructive",
+                                }),
+                            });
+                          }}
+                        >
+                          <Trash2 className="mr-1 h-3.5 w-3.5" />
+                          O‘chirish
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       <PharmacistQuestionsEditor open={questionsOpen} onOpenChange={setQuestionsOpen} />
 
@@ -445,7 +538,7 @@ export function PharmacistApplyPanel() {
       </Dialog>
 
       <Dialog open={selectedId != null} onOpenChange={(o) => !o && setSelectedId(null)}>
-        <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl [&>button]:z-10">
+        <DialogContent className="flex max-h-[92vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl [&>button]:z-10">
           <DialogHeader className="shrink-0 border-b border-border px-4 py-3 sm:px-5">
             <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
               <FileText className="h-5 w-5 shrink-0" />
