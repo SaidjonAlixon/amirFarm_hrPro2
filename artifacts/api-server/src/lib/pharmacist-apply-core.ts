@@ -15,6 +15,135 @@ export function canManagePharmacistApply(role?: string | null) {
   return hasFullPlatformAccess(role) || isHrRole(role) || role === "asoschi" || role === "director";
 }
 
+export type AnketaQuestion = { q: string; required: boolean };
+
+export type AnketaQuestionsConfig = {
+  professional: AnketaQuestion[];
+  situational: AnketaQuestion[];
+  attitude: AnketaQuestion[];
+};
+
+/** Default (seed) — admin o‘zgartirmaguncha shu ishlatiladi */
+export const DEFAULT_ANKETA_QUESTIONS: AnketaQuestionsConfig = {
+  professional: [
+    { q: "Qaysi dori guruhlarini yaxshi bilasiz?", required: true },
+    { q: "Retsept asosida beriladigan dori vositalari bilan ishlash tajribangiz qanday?", required: true },
+    { q: "Retseptdagi yozuv yoki ma’lumot tushunarsiz bo‘lsa nima qilasiz?", required: false },
+    { q: "Dori vositalarining yaroqlilik muddatini qanday nazorat qilasiz?", required: false },
+    { q: "Saqlash harorati talab qilinadigan dorilar bilan qanday ishlaysiz?", required: false },
+    { q: "Sovuq zanjir talab qilinadigan preparatlarni saqlashda nimalarga e’tibor berasiz?", required: false },
+    { q: "Dori vositasining yaroqlilik muddati tugayotganini aniqlasangiz nima qilasiz?", required: false },
+    { q: "Xaridorga dori vositasidan foydalanish bo‘yicha ma’lumotni qanday tushuntirasiz?", required: false },
+    { q: "Shifokor retsepti talab qilinadigan dori so‘ralsa qanday yo‘l tutasiz?", required: true },
+    { q: "Dori vositasining qarshi ko‘rsatmalari yoki o‘zaro ta’siri haqida savol berilsa nima qilasiz?", required: false },
+    { q: "Xaridor antibiotikni retseptsiz talab qilsa nima qilasiz?", required: true },
+    { q: "Xaridor bolasi uchun dori so‘rasa, qanday ma’lumotlarni aniqlashtirasiz?", required: false },
+    { q: "Xaridor homiladorlik yoki surunkali kasallik holatida dori tavsiyasini so‘rasa qanday yo‘l tutasiz?", required: false },
+    { q: "Xaridorning shikoyati dori nojo‘ya ta’siriga o‘xshasa nima qilasiz?", required: false },
+    { q: "Qaysi vaziyatlarda xaridorni shifokorga yo‘naltirish kerak?", required: false },
+    { q: "Soxta, shubhali yoki shikastlangan qadoqdagi dori aniqlansa nima qilasiz?", required: false },
+    { q: "Dorilarni inventarizatsiya qilishda qanday qatnashgansiz?", required: false },
+    { q: "Ombor va savdo zaxiralarini nazorat qilish tajribangiz bormi?", required: false },
+    { q: "Kassa va to‘lov tizimlarida ishlaganmisiz?", required: false },
+    { q: "Dorixonada ishlatgan dasturlaringiz qaysilar?", required: true },
+    { q: "Dorixona ichki tartib-qoidalariga rioya qilish deganda nimani tushunasiz?", required: false },
+    { q: "Bilmagan doringiz haqida ma’lumotni qanday tekshirasiz?", required: false },
+  ],
+  situational: [
+    { q: "Bir vaqtning o‘zida bir nechta xaridor kutmoqda. Ishni qanday tashkil qilasiz?", required: true },
+    { q: "Xaridor siz bilan baland ovozda gaplashmoqda va norozilik bildirmoqda. Nima qilasiz?", required: true },
+    { q: "Xaridor talab qilayotgan dori mavjud emas. Qanday yechim taklif qilasiz?", required: true },
+    { q: "Xaridor arzonroq muqobil dori so‘rayapti. Qanday yo‘l tutasiz?", required: false },
+    { q: "Hamkasbingiz belgilangan tartibga zid ish qilayotganini ko‘rsangiz nima qilasiz?", required: false },
+    { q: "Kun oxirida kassada kamomad chiqdi. Qanday harakat qilasiz?", required: false },
+    { q: "Dori qadoqlari shikastlanganini ko‘rdingiz. Nima qilasiz?", required: false },
+    { q: "Xaridor sizga pul yoki sovg‘a taklif qildi. Qanday javob berasiz?", required: false },
+    { q: "Sizdan bilmagan dori haqida darhol javob berish so‘raldi. Nima qilasiz?", required: false },
+    { q: "Rahbar bergan topshiriqni belgilangan vaqt ichida tugata olmasligingizni bildingiz. Qanday yo‘l tutasiz?", required: false },
+    { q: "Xato narx yoki noto‘g‘ri mahsulot sotilganini aniqladingiz. Nima qilasiz?", required: false },
+    { q: "Xaridor dori vositasidan foydalangandan keyin noxush holat yuz berganini aytdi. Qanday harakat qilasiz?", required: false },
+  ],
+  attitude: [
+    { q: "Nima uchun farmatsevt kasbini tanlagansiz?", required: true },
+    { q: "Sizni nima uchun ishga olishimiz kerak?", required: true },
+    { q: "Sizning eng kuchli kasbiy jihatlaringiz qaysilar?", required: false },
+    { q: "Qaysi jihatlaringizni yaxshilashni xohlaysiz?", required: false },
+    { q: "Mas’uliyatli xodim deganda nimani tushunasiz?", required: false },
+    { q: "Ishga o‘z vaqtida kelish nimani anglatadi?", required: true },
+    { q: "Jamoa bilan ishlashni qanday tushunasiz?", required: false },
+    { q: "Tanqid yoki rahbarning fikr-mulohazasini qanday qabul qilasiz?", required: false },
+    { q: "Ish vaqtida shaxsiy telefon va ijtimoiy tarmoqlardan foydalanishga qanday qaraysiz?", required: false },
+    { q: "Yangi bilimlarni o‘rganishga tayyormisiz?", required: false },
+    { q: "Ichki trening va kasbiy rivojlanish mashg‘ulotlarida qatnasha olasizmi?", required: false },
+    { q: "Xatoga yo‘l qo‘ysangiz qanday harakat qilasiz?", required: false },
+    { q: "Ishdagi stressli vaziyatlarni qanday boshqarasiz?", required: false },
+    { q: "Besh yil ichida kasbiy jihatdan qayerga erishmoqchisiz?", required: false },
+    { q: "O‘zingiz haqingizda qo‘shimcha ma’lumot bering.", required: false },
+  ],
+};
+
+function normalizeQuestionList(raw: unknown): AnketaQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  const out: AnketaQuestion[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const q = String((item as any)?.q ?? "").replace(/\s+/g, " ").trim();
+    if (!q || seen.has(q)) continue;
+    seen.add(q);
+    out.push({ q, required: Boolean((item as any)?.required) });
+  }
+  return out;
+}
+
+export function normalizeQuestionsConfig(raw: unknown): AnketaQuestionsConfig | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const professional = normalizeQuestionList(o.professional);
+  const situational = normalizeQuestionList(o.situational);
+  const attitude = normalizeQuestionList(o.attitude);
+  if (!professional.length && !situational.length && !attitude.length) return null;
+  return {
+    professional: professional.length ? professional : DEFAULT_ANKETA_QUESTIONS.professional,
+    situational: situational.length ? situational : DEFAULT_ANKETA_QUESTIONS.situational,
+    attitude: attitude.length ? attitude : DEFAULT_ANKETA_QUESTIONS.attitude,
+  };
+}
+
+export async function getQuestionsConfig(): Promise<AnketaQuestionsConfig> {
+  const s = await getApplySettings();
+  return normalizeQuestionsConfig(s?.questionsJson) || structuredClone(DEFAULT_ANKETA_QUESTIONS);
+}
+
+export async function upsertQuestionsConfig(
+  input: AnketaQuestionsConfig,
+  userId?: number | null,
+): Promise<AnketaQuestionsConfig> {
+  const normalized = normalizeQuestionsConfig(input);
+  if (!normalized) {
+    throw new Error("Kamida bitta savol bo‘lishi kerak");
+  }
+  if (!normalized.professional.length || !normalized.situational.length || !normalized.attitude.length) {
+    throw new Error("Har bir bo‘limda kamida 1 ta savol bo‘lsin");
+  }
+  const existing = await getApplySettings();
+  if (existing) {
+    await db
+      .update(pharmacistApplySettingsTable)
+      .set({
+        questionsJson: normalized,
+        updatedById: userId ?? null,
+        updatedAt: new Date(),
+      })
+      .where(eq(pharmacistApplySettingsTable.id, existing.id));
+  } else {
+    await db.insert(pharmacistApplySettingsTable).values({
+      questionsJson: normalized,
+      updatedById: userId ?? null,
+    });
+  }
+  return normalized;
+}
+
 export function hashInviteToken(raw: string) {
   return createHash("sha256").update(raw).digest("hex");
 }
@@ -176,7 +305,12 @@ export function inviteIsUsable(invite: { status: string; expiresAt: Date }) {
 }
 
 /** Majburiy maydonlar tekshiruvi — submit oldidan */
-export function validateAnketaForSubmit(anketa: Record<string, any>, faceOk: boolean, hasPhoto: boolean) {
+export function validateAnketaForSubmit(
+  anketa: Record<string, any>,
+  faceOk: boolean,
+  hasPhoto: boolean,
+  questions?: AnketaQuestionsConfig | null,
+) {
   const errors: string[] = [];
   const p = anketa?.personal || {};
   if (!clean(p.fullName)) errors.push("F.I.Sh. majburiy");
@@ -205,36 +339,18 @@ export function validateAnketaForSubmit(anketa: Record<string, any>, faceOk: boo
   if (!clean(c.startDate)) errors.push("Ishni boshlash sanasi majburiy");
   if (!clean(c.whyUs)) errors.push("Nima uchun bizda ishlamoqchisiz — majburiy");
 
-  const requiredProf = [
-    "Qaysi dori guruhlarini yaxshi bilasiz?",
-    "Retsept asosida beriladigan dori vositalari bilan ishlash tajribangiz qanday?",
-    "Shifokor retsepti talab qilinadigan dori so‘ralsa qanday yo‘l tutasiz?",
-    "Xaridor antibiotikni retseptsiz talab qilsa nima qilasiz?",
-    "Dorixonada ishlatgan dasturlaringiz qaysilar?",
-  ];
+  const qs = questions || DEFAULT_ANKETA_QUESTIONS;
   const prof = anketa?.professionalAnswers || {};
-  for (const q of requiredProf) {
-    if (!clean(prof[q])) errors.push(`Kasbiy: ${q}`);
+  for (const item of qs.professional.filter((x) => x.required)) {
+    if (!clean(prof[item.q])) errors.push(`Kasbiy: ${item.q}`);
   }
-
-  const requiredSitu = [
-    "Bir vaqtning o‘zida bir nechta xaridor kutmoqda. Ishni qanday tashkil qilasiz?",
-    "Xaridor siz bilan baland ovozda gaplashmoqda va norozilik bildirmoqda. Nima qilasiz?",
-    "Xaridor talab qilayotgan dori mavjud emas. Qanday yechim taklif qilasiz?",
-  ];
   const situ = anketa?.situationalAnswers || {};
-  for (const q of requiredSitu) {
-    if (!clean(situ[q])) errors.push(`Vaziyatli: ${q}`);
+  for (const item of qs.situational.filter((x) => x.required)) {
+    if (!clean(situ[item.q])) errors.push(`Vaziyatli: ${item.q}`);
   }
-
-  const requiredAtt = [
-    "Nima uchun farmatsevt kasbini tanlagansiz?",
-    "Sizni nima uchun ishga olishimiz kerak?",
-    "Ishga o‘z vaqtida kelish nimani anglatadi?",
-  ];
   const att = anketa?.attitudeAnswers || {};
-  for (const q of requiredAtt) {
-    if (!clean(att[q])) errors.push(`Munosabat: ${q}`);
+  for (const item of qs.attitude.filter((x) => x.required)) {
+    if (!clean(att[item.q])) errors.push(`Munosabat: ${item.q}`);
   }
 
   const langs = anketa?.languages || {};

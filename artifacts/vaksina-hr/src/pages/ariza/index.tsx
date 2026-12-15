@@ -6,13 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
-  ATTITUDE_QUESTIONS,
   CONSENT_TEXT,
-  PROFESSIONAL_QUESTIONS,
-  SITUATIONAL_QUESTIONS,
+  DEFAULT_ANKETA_QUESTIONS,
   SKILL_LEVELS,
   STEPS,
   emptyAnketa,
+  type AnketaQuestionsConfig,
   type AnketaState,
 } from "@/lib/pharmacist-apply-anketa";
 import {
@@ -58,6 +57,7 @@ export default function ArizaPublicPage() {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<AnketaQuestionsConfig>(DEFAULT_ANKETA_QUESTIONS);
 
   useEffect(() => {
     document.title = "Farmasevt anketasi · AMIR Pharmacy";
@@ -76,6 +76,19 @@ export default function ArizaPublicPage() {
         setStep(Number(data.currentStep) || 1);
         if (data.anketa && typeof data.anketa === "object") {
           setAnketa({ ...emptyAnketa(), ...(data.anketa as AnketaState) });
+        }
+        const q = data.questions as AnketaQuestionsConfig | undefined;
+        if (
+          q &&
+          Array.isArray(q.professional) &&
+          Array.isArray(q.situational) &&
+          Array.isArray(q.attitude)
+        ) {
+          setQuestions({
+            professional: q.professional.filter((x) => x?.q).map((x) => ({ q: String(x.q), required: Boolean(x.required) })),
+            situational: q.situational.filter((x) => x?.q).map((x) => ({ q: String(x.q), required: Boolean(x.required) })),
+            attitude: q.attitude.filter((x) => x?.q).map((x) => ({ q: String(x.q), required: Boolean(x.required) })),
+          });
         }
         setFaceOk(Boolean(data.faceOk));
         setPhoto(data.hasPhoto ? "saved" : null);
@@ -538,7 +551,7 @@ export default function ArizaPublicPage() {
         {step === 5 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="font-semibold text-[#0b3a5c]">5. Kasbiy savollar</h2>
-            {PROFESSIONAL_QUESTIONS.map((item) => (
+            {questions.professional.map((item) => (
               <Field key={item.q} label={item.q} required={item.required}>
                 <Textarea
                   rows={3}
@@ -558,7 +571,7 @@ export default function ArizaPublicPage() {
         {step === 6 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="font-semibold text-[#0b3a5c]">6. Vaziyatli savollar</h2>
-            {SITUATIONAL_QUESTIONS.map((item) => (
+            {questions.situational.map((item) => (
               <Field key={item.q} label={item.q} required={item.required}>
                 <Textarea
                   rows={3}
@@ -578,7 +591,7 @@ export default function ArizaPublicPage() {
         {step === 7 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="font-semibold text-[#0b3a5c]">7. Shaxsiy munosabat</h2>
-            {ATTITUDE_QUESTIONS.map((item) => (
+            {questions.attitude.map((item) => (
               <Field key={item.q} label={item.q} required={item.required}>
                 <Textarea
                   rows={3}

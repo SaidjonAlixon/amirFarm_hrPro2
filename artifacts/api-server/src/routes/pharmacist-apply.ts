@@ -20,9 +20,11 @@ import {
   findInviteByRawToken,
   getApplicationByInviteId,
   getApplySettings,
+  getQuestionsConfig,
   inviteIsUsable,
   resolvePublicBase,
   upsertApplySettings,
+  upsertQuestionsConfig,
   validateAnketaForSubmit,
 } from "../lib/pharmacist-apply-core";
 
@@ -99,6 +101,37 @@ router.post("/pharmacist-apply/settings/test-gemini", requireAuth, async (req: A
   } catch (err) {
     console.error("POST pharmacist-apply test-gemini", err);
     res.json({ ok: false, message: "Tekshiruv xatosi" });
+  }
+});
+
+/** Anketa savollari — admin tahrirlashi */
+router.get("/pharmacist-apply/questions", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const questions = await getQuestionsConfig();
+    res.json({ questions });
+  } catch (err) {
+    console.error("GET pharmacist-apply/questions", err);
+    res.status(500).json({ error: "Savollar yuklanmadi" });
+  }
+});
+
+router.put("/pharmacist-apply/questions", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const body = req.body?.questions ?? req.body;
+    const questions = await upsertQuestionsConfig(
+      {
+        professional: body?.professional,
+        situational: body?.situational,
+        attitude: body?.attitude,
+      } as any,
+      req.userId,
+    );
+    res.json({ ok: true, questions });
+  } catch (err) {
+    console.error("PUT pharmacist-apply/questions", err);
+    res.status(400).json({ error: (err as Error).message || "Savollar saqlanmadi" });
   }
 });
 
@@ -498,6 +531,7 @@ router.get("/public/ariza/:token", async (req, res) => {
       res.status(410).json({ error: usable.error, expired: true });
       return;
     }
+    const questions = await getQuestionsConfig();
     res.json({
       ok: true,
       applicationNo: app.applicationNo,
@@ -506,6 +540,7 @@ router.get("/public/ariza/:token", async (req, res) => {
       faceOk: app.faceOk,
       hasPhoto: Boolean(app.photoData),
       expiresAt: invite.expiresAt.toISOString(),
+      questions,
     });
   } catch (err) {
     console.error("GET public/ariza", err);
@@ -674,7 +709,8 @@ router.post("/public/ariza/:token/submit", async (req, res) => {
     };
     anketa.consent = consent;
 
-    const errors = validateAnketaForSubmit(anketa, app.faceOk, Boolean(app.photoData));
+    const questions = await getQuestionsConfig();
+    const errors = validateAnketaForSubmit(anketa, app.faceOk, Boolean(app.photoData), questions);
     if (errors.length) {
       res.status(400).json({ error: errors[0], errors });
       return;

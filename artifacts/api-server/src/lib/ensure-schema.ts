@@ -2300,6 +2300,7 @@ CREATE TABLE IF NOT EXISTS pharmacist_apply_settings (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE pharmacist_apply_settings ADD COLUMN IF NOT EXISTS gemini_api_key TEXT;
+ALTER TABLE pharmacist_apply_settings ADD COLUMN IF NOT EXISTS questions_json JSONB;
 
 CREATE TABLE IF NOT EXISTS pharmacist_apply_invites (
   id SERIAL PRIMARY KEY,

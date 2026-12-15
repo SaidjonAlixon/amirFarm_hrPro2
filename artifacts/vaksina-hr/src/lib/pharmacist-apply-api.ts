@@ -141,6 +141,35 @@ export function useDeletePharmacistApplication() {
   });
 }
 
+export type AnketaQuestionDto = { q: string; required: boolean };
+export type AnketaQuestionsDto = {
+  professional: AnketaQuestionDto[];
+  situational: AnketaQuestionDto[];
+  attitude: AnketaQuestionDto[];
+};
+
+export function usePharmacistQuestions(enabled = true) {
+  return useQuery({
+    queryKey: ["pharmacist-apply-questions"],
+    enabled,
+    queryFn: () => json<{ questions: AnketaQuestionsDto }>("/api/pharmacist-apply/questions"),
+  });
+}
+
+export function useSavePharmacistQuestions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (questions: AnketaQuestionsDto) =>
+      json<{ ok: boolean; questions: AnketaQuestionsDto }>("/api/pharmacist-apply/questions", {
+        method: "PUT",
+        body: JSON.stringify({ questions }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-questions"] });
+    },
+  });
+}
+
 /** Public (no credentials required for cookie, still send for CORS) */
 export async function publicGetAriza(token: string) {
   return json<Record<string, unknown>>(`/api/public/ariza/${encodeURIComponent(token)}`);

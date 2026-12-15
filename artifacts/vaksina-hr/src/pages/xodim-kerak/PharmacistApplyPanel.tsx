@@ -5,6 +5,7 @@ import {
   Download,
   FileText,
   Link2,
+  ListChecks,
   Loader2,
   RefreshCw,
   Settings2,
@@ -34,6 +35,7 @@ import {
   useTestGeminiKey,
 } from "@/lib/pharmacist-apply-api";
 import { PharmacistObyektivkaView } from "./PharmacistObyektivkaView";
+import { PharmacistQuestionsEditor } from "./PharmacistQuestionsEditor";
 
 function fmt(iso?: string | null) {
   if (!iso) return "—";
@@ -71,6 +73,7 @@ export function PharmacistApplyPanel() {
   const [q, setQ] = useState("");
   const [lastUrl, setLastUrl] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [questionsOpen, setQuestionsOpen] = useState(false);
   const [botToken, setBotToken] = useState("");
   const [geminiKey, setGeminiKey] = useState("");
   const [groupId, setGroupId] = useState("");
@@ -184,6 +187,15 @@ export function PharmacistApplyPanel() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            className="bg-sky-700 text-white hover:bg-sky-800"
+            onClick={() => setQuestionsOpen(true)}
+          >
+            <ListChecks className="mr-1.5 h-4 w-4" />
+            Anketa savollari
+          </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
             <Settings2 className="mr-1.5 h-4 w-4" />
             Telegram sozlamalari
@@ -193,6 +205,20 @@ export function PharmacistApplyPanel() {
             Yangi link
           </Button>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50/90 px-3 py-2.5 dark:border-sky-900 dark:bg-sky-950/30">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-sky-950 dark:text-sky-100">Anketa savollarini boshqarish</p>
+          <p className="text-[12px] text-sky-900/80 dark:text-sky-200/80">
+            Kasbiy, vaziyatli va munosabat savollarini qo‘shish, tahrirlash yoki o‘chirish. Saqlangach yangi
+            arizalarda amal qiladi.
+          </p>
+        </div>
+        <Button type="button" size="sm" variant="outline" className="shrink-0 border-sky-300 bg-white" onClick={() => setQuestionsOpen(true)}>
+          <ListChecks className="mr-1.5 h-4 w-4" />
+          Savollarni ochish
+        </Button>
       </div>
 
       {lastUrl ? (
@@ -337,6 +363,8 @@ export function PharmacistApplyPanel() {
           </table>
         </div>
       )}
+
+      <PharmacistQuestionsEditor open={questionsOpen} onOpenChange={setQuestionsOpen} />
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="sm:max-w-md">

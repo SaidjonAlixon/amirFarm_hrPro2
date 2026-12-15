@@ -8,6 +8,12 @@ export const pharmacistApplySettingsTable = pgTable("pharmacist_apply_settings",
   publicBaseUrl: text("public_base_url"),
   /** Google AI Studio Gemini API key — 3×4 rasm/yuz tekshiruvi */
   geminiApiKey: text("gemini_api_key"),
+  /** Anketa savollari: { professional, situational, attitude } */
+  questionsJson: jsonb("questions_json").$type<{
+    professional: Array<{ q: string; required: boolean }>;
+    situational: Array<{ q: string; required: boolean }>;
+    attitude: Array<{ q: string; required: boolean }>;
+  }>(),
   updatedById: integer("updated_by_id"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

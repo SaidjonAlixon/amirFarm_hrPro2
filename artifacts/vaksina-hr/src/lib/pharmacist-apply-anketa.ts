@@ -4,7 +4,15 @@ export const CONSENT_TEXT = `Men kiritgan barcha ma’lumotlar to‘g‘ri ekanl
 
 export const SKILL_LEVELS = ["Bilmayman", "Boshlang‘ich", "O‘rta", "Yaxshi", "Yuqori"] as const;
 
-export const PROFESSIONAL_QUESTIONS = [
+export type AnketaQuestion = { q: string; required: boolean };
+
+export type AnketaQuestionsConfig = {
+  professional: AnketaQuestion[];
+  situational: AnketaQuestion[];
+  attitude: AnketaQuestion[];
+};
+
+export const PROFESSIONAL_QUESTIONS: AnketaQuestion[] = [
   { q: "Qaysi dori guruhlarini yaxshi bilasiz?", required: true },
   { q: "Retsept asosida beriladigan dori vositalari bilan ishlash tajribangiz qanday?", required: true },
   { q: "Retseptdagi yozuv yoki ma’lumot tushunarsiz bo‘lsa nima qilasiz?", required: false },
@@ -27,9 +35,9 @@ export const PROFESSIONAL_QUESTIONS = [
   { q: "Dorixonada ishlatgan dasturlaringiz qaysilar?", required: true },
   { q: "Dorixona ichki tartib-qoidalariga rioya qilish deganda nimani tushunasiz?", required: false },
   { q: "Bilmagan doringiz haqida ma’lumotni qanday tekshirasiz?", required: false },
-] as const;
+];
 
-export const SITUATIONAL_QUESTIONS = [
+export const SITUATIONAL_QUESTIONS: AnketaQuestion[] = [
   { q: "Bir vaqtning o‘zida bir nechta xaridor kutmoqda. Ishni qanday tashkil qilasiz?", required: true },
   { q: "Xaridor siz bilan baland ovozda gaplashmoqda va norozilik bildirmoqda. Nima qilasiz?", required: true },
   { q: "Xaridor talab qilayotgan dori mavjud emas. Qanday yechim taklif qilasiz?", required: true },
@@ -42,9 +50,9 @@ export const SITUATIONAL_QUESTIONS = [
   { q: "Rahbar bergan topshiriqni belgilangan vaqt ichida tugata olmasligingizni bildingiz. Qanday yo‘l tutasiz?", required: false },
   { q: "Xato narx yoki noto‘g‘ri mahsulot sotilganini aniqladingiz. Nima qilasiz?", required: false },
   { q: "Xaridor dori vositasidan foydalangandan keyin noxush holat yuz berganini aytdi. Qanday harakat qilasiz?", required: false },
-] as const;
+];
 
-export const ATTITUDE_QUESTIONS = [
+export const ATTITUDE_QUESTIONS: AnketaQuestion[] = [
   { q: "Nima uchun farmatsevt kasbini tanlagansiz?", required: true },
   { q: "Sizni nima uchun ishga olishimiz kerak?", required: true },
   { q: "Sizning eng kuchli kasbiy jihatlaringiz qaysilar?", required: false },
@@ -60,7 +68,13 @@ export const ATTITUDE_QUESTIONS = [
   { q: "Ishdagi stressli vaziyatlarni qanday boshqarasiz?", required: false },
   { q: "Besh yil ichida kasbiy jihatdan qayerga erishmoqchisiz?", required: false },
   { q: "O‘zingiz haqingizda qo‘shimcha ma’lumot bering.", required: false },
-] as const;
+];
+
+export const DEFAULT_ANKETA_QUESTIONS: AnketaQuestionsConfig = {
+  professional: PROFESSIONAL_QUESTIONS,
+  situational: SITUATIONAL_QUESTIONS,
+  attitude: ATTITUDE_QUESTIONS,
+};
 
 export const STEPS = [
   { id: 1, title: "Shaxsiy" },
