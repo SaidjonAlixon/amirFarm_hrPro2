@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
   Check,
   Copy,
-  ExternalLink,
+  Download,
   FileText,
   Link2,
   Loader2,
@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -34,6 +33,7 @@ import {
   useSavePharmacistSettings,
   useTestGeminiKey,
 } from "@/lib/pharmacist-apply-api";
+import { PharmacistObyektivkaView } from "./PharmacistObyektivkaView";
 
 function fmt(iso?: string | null) {
   if (!iso) return "—";
@@ -76,7 +76,42 @@ export function PharmacistApplyPanel() {
   const [groupId, setGroupId] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const detail = usePharmacistApplication(selectedId);
+
+  const downloadObyektivka = async () => {
+    if (!selectedId) return;
+    setPdfBusy(true);
+    try {
+      const res = await fetch(
+        `/api/pharmacist-apply/applications/${selectedId}/pdf?download=1`,
+        { credentials: "include" },
+      );
+      if (!res.ok) throw new Error("PDF yuklanmadi");
+      const blob = await res.blob();
+      const cd = res.headers.get("Content-Disposition") || "";
+      const m = /filename="?([^";]+)"?/i.exec(cd);
+      const no = String(detail.data?.applicationNo || selectedId).replace(/[^\w.-]+/g, "_");
+      const name = m?.[1] || `obyektivka_${no}.pdf`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast({ title: "Obyektivka yuklandi", description: name });
+    } catch (e) {
+      toast({
+        title: "PDF yuklanmadi",
+        description: (e as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   React.useEffect(() => {
     if (settingsQ.data) {
@@ -382,84 +417,112 @@ export function PharmacistApplyPanel() {
       </Dialog>
 
       <Dialog open={selectedId != null} onOpenChange={(o) => !o && setSelectedId(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              {String(detail.data?.applicationNo || "Ariza")}
+        <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl [&>button]:z-10">
+          <DialogHeader className="shrink-0 border-b border-border px-4 py-3 sm:px-5">
+            <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
+              <FileText className="h-5 w-5 shrink-0" />
+              <span>Obyektivka · {String(detail.data?.applicationNo || "Ariza")}</span>
+              {detail.data ? (
+                <span className="text-sm font-normal text-muted-foreground">
+                  · {STATUS_LABEL[String(detail.data.status)] || String(detail.data.status)}
+                </span>
+              ) : null}
             </DialogTitle>
           </DialogHeader>
+
           {detail.isLoading ? (
-            <Skeleton className="h-40 w-full" />
+            <div className="p-4">
+              <Skeleton className="h-64 w-full" />
+            </div>
           ) : detail.data ? (
-            <div className="space-y-3 text-sm">
-              <p>
-                <strong>{String(detail.data.fullName || "—")}</strong> · {String(detail.data.phone || "—")}
-              </p>
-              <p className="text-muted-foreground">
-                Status: {STATUS_LABEL[String(detail.data.status)] || String(detail.data.status)} · Topshirildi:{" "}
-                {fmt(detail.data.submittedAt as string)}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {["reviewing", "interview", "approved", "rejected", "hired"].map((st) => (
+            <>
+              <div className="shrink-0 space-y-2 border-b border-border px-4 py-3 sm:px-5">
+                <div className="flex flex-wrap gap-1.5">
+                  {["reviewing", "interview", "approved", "rejected", "hired"].map((st) => (
+                    <Button
+                      key={st}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8"
+                      disabled={patchStatus.isPending}
+                      onClick={() =>
+                        selectedId &&
+                        patchStatus.mutate(
+                          { id: selectedId, status: st },
+                          {
+                            onSuccess: () => toast({ title: "Status yangilandi" }),
+                            onError: (e: Error) =>
+                              toast({ title: e.message, variant: "destructive" }),
+                          },
+                        )
+                      }
+                    >
+                      {STATUS_LABEL[st]}
+                    </Button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
                   <Button
-                    key={st}
+                    type="button"
+                    size="sm"
+                    className="h-8"
+                    disabled={pdfBusy || !selectedId}
+                    onClick={() => void downloadObyektivka()}
+                  >
+                    {pdfBusy ? (
+                      <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="mr-1 h-3.5 w-3.5" />
+                    )}
+                    Obyektivka PDF
+                  </Button>
+                  <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={patchStatus.isPending}
-                    onClick={() =>
-                      selectedId &&
-                      patchStatus.mutate(
-                        { id: selectedId, status: st },
-                        {
-                          onSuccess: () => toast({ title: "Status yangilandi" }),
-                          onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
+                    className="h-8 border-rose-200 text-rose-700 hover:bg-rose-50"
+                    disabled={deleteApp.isPending || !selectedId}
+                    onClick={() => {
+                      if (!selectedId) return;
+                      const no = String(detail.data?.applicationNo || selectedId);
+                      if (!window.confirm(`${no} arizasini o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.`))
+                        return;
+                      deleteApp.mutate(selectedId, {
+                        onSuccess: () => {
+                          setSelectedId(null);
+                          toast({ title: "Ariza o‘chirildi", description: no });
                         },
-                      )
-                    }
+                        onError: (e: Error) =>
+                          toast({
+                            title: "O‘chirilmadi",
+                            description: e.message,
+                            variant: "destructive",
+                          }),
+                      });
+                    }}
                   >
-                    {STATUS_LABEL[st]}
+                    <Trash2 className="mr-1 h-3.5 w-3.5" />
+                    O‘chirish
                   </Button>
-                ))}
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => window.open(`/api/pharmacist-apply/applications/${selectedId}/pdf`, "_blank")}
-                >
-                  <ExternalLink className="mr-1 h-3.5 w-3.5" />
-                  PDF
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="border-rose-200 text-rose-700 hover:bg-rose-50"
-                  disabled={deleteApp.isPending || !selectedId}
-                  onClick={() => {
-                    if (!selectedId) return;
-                    const no = String(detail.data?.applicationNo || selectedId);
-                    if (!window.confirm(`${no} arizasini o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.`)) return;
-                    deleteApp.mutate(selectedId, {
-                      onSuccess: () => {
-                        setSelectedId(null);
-                        toast({ title: "Ariza o‘chirildi", description: no });
-                      },
-                      onError: (e: Error) =>
-                        toast({ title: "O‘chirilmadi", description: e.message, variant: "destructive" }),
-                    });
-                  }}
-                >
-                  <Trash2 className="mr-1 h-3.5 w-3.5" />
-                  O‘chirish
-                </Button>
+                </div>
               </div>
-              <Textarea
-                readOnly
-                className="min-h-[220px] font-mono text-[11px]"
-                value={JSON.stringify(detail.data.anketa || {}, null, 2)}
-              />
-            </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+                <PharmacistObyektivkaView
+                  applicationNo={String(detail.data.applicationNo || "")}
+                  anketa={(detail.data.anketa as Record<string, any>) || {}}
+                  photoSrc={
+                    (detail.data.photoSrc as string) ||
+                    (detail.data.hasPhoto
+                      ? `/api/pharmacist-apply/applications/${selectedId}/photo`
+                      : null)
+                  }
+                  hasPhoto={Boolean(detail.data.hasPhoto || detail.data.photoSrc)}
+                  submittedAt={fmt(detail.data.submittedAt as string)}
+                />
+              </div>
+            </>
           ) : null}
         </DialogContent>
       </Dialog>

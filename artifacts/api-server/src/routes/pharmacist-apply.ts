@@ -244,11 +244,68 @@ router.get("/pharmacist-apply/applications/:id", requireAuth, async (req: AuthRe
       ...app,
       photoData: undefined,
       hasPhoto: Boolean(app.photoData || app.photoUrl),
+      photoSrc: app.photoData || app.photoUrl
+        ? `/api/pharmacist-apply/applications/${id}/photo`
+        : null,
       events,
     });
   } catch (err) {
     console.error("GET pharmacist-apply/applications/:id", err);
     res.status(500).json({ error: "Ariza yuklanmadi" });
+  }
+});
+
+/** 3×4 rasm — Ochish dialogi / obyektivka uchun */
+router.get("/pharmacist-apply/applications/:id/photo", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const id = Number(req.params.id);
+    const rows = await db
+      .select({
+        photoData: pharmacistApplicationsTable.photoData,
+        photoUrl: pharmacistApplicationsTable.photoUrl,
+        applicationNo: pharmacistApplicationsTable.applicationNo,
+      })
+      .from(pharmacistApplicationsTable)
+      .where(eq(pharmacistApplicationsTable.id, id))
+      .limit(1);
+    const app = rows[0];
+    if (!app) {
+      res.status(404).json({ error: "Ariza topilmadi" });
+      return;
+    }
+    if (app.photoData) {
+      const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/i.exec(app.photoData);
+      if (m) {
+        res.setHeader("Content-Type", m[1]!);
+        res.setHeader("Cache-Control", "private, max-age=300");
+        res.send(Buffer.from(m[2]!, "base64"));
+        return;
+      }
+    }
+    if (app.photoUrl) {
+      // Lokal yoki remote upload URL’iga yo‘naltirish
+      if (app.photoUrl.startsWith("/api/uploads/")) {
+        res.redirect(app.photoUrl);
+        return;
+      }
+      if (app.photoUrl.startsWith("http")) {
+        res.redirect(app.photoUrl);
+        return;
+      }
+      const key = app.photoUrl.replace(/^\/+/, "");
+      const local = await readLocalUpload(key);
+      if (local) {
+        res.setHeader("Content-Type", "image/jpeg");
+        res.setHeader("Cache-Control", "private, max-age=300");
+        res.send(local);
+        return;
+      }
+    }
+    res.status(404).json({ error: "3×4 rasm topilmadi" });
+  } catch (err) {
+    console.error("GET pharmacist-apply photo", err);
+    res.status(500).json({ error: "Rasm yuklanmadi" });
   }
 });
 
@@ -341,6 +398,9 @@ router.get("/pharmacist-apply/applications/:id/pdf", requireAuth, async (req: Au
   if (deny(req.userRole, res)) return;
   try {
     const id = Number(req.params.id);
+    const download =
+      String(req.query.download || "") === "1" ||
+      String(req.query.download || "").toLowerCase() === "true";
     const rows = await db
       .select()
       .from(pharmacistApplicationsTable)
@@ -351,25 +411,50 @@ router.get("/pharmacist-apply/applications/:id/pdf", requireAuth, async (req: Au
       res.status(404).json({ error: "Ariza topilmadi" });
       return;
     }
-    let buf: Buffer | null = null;
-    if (app.pdfKey) {
-      if (app.pdfKey.startsWith("tasks/")) {
-        const remote = await readBlobUpload(app.pdfKey);
-        buf = remote?.buffer || null;
-      } else {
-        buf = await readLocalUpload(app.pdfKey);
+
+    // Doim yangidan yasaymiz — 3×4 rasm va anketa joriy holatda chiqadi
+    let photoDataUrl = app.photoData;
+    if (!photoDataUrl && app.photoUrl) {
+      try {
+        if (app.photoUrl.startsWith("/api/uploads/remote")) {
+          const u = new URL(app.photoUrl, "http://local");
+          const path = u.searchParams.get("path");
+          if (path) {
+            const remote = await readBlobUpload(path);
+            if (remote?.buffer) {
+              photoDataUrl = `data:${remote.contentType || "image/jpeg"};base64,${remote.buffer.toString("base64")}`;
+            }
+          }
+        } else {
+          const key = app.photoUrl
+            .replace(/^\/api\/uploads\//, "")
+            .replace(/^\/+/, "");
+          const local = await readLocalUpload(decodeURIComponent(key));
+          if (local) {
+            photoDataUrl = `data:image/jpeg;base64,${local.toString("base64")}`;
+          }
+        }
+      } catch {
+        /* rasm siz PDF ham bo‘ladi */
       }
     }
-    if (!buf) {
-      buf = await buildPharmacistApplicationPdf({
-        applicationNo: app.applicationNo,
-        anketa: (app.anketa as Record<string, unknown>) || {},
-        photoDataUrl: app.photoData,
-        submittedAt: app.submittedAt ? app.submittedAt.toISOString() : null,
-      });
-    }
+
+    const buf = await buildPharmacistApplicationPdf({
+      applicationNo: app.applicationNo,
+      anketa: (app.anketa as Record<string, unknown>) || {},
+      photoDataUrl,
+      submittedAt: app.submittedAt
+        ? app.submittedAt.toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent" })
+        : null,
+    });
+
+    const safeNo = String(app.applicationNo || id).replace(/[^\w.-]+/g, "_");
+    const fileName = `obyektivka_${safeNo}.pdf`;
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `inline; filename="${app.applicationNo}.pdf"`);
+    res.setHeader(
+      "Content-Disposition",
+      download ? `attachment; filename="${fileName}"` : `inline; filename="${fileName}"`,
+    );
     res.send(buf);
   } catch (err) {
     console.error("GET pharmacist-apply pdf", err);
