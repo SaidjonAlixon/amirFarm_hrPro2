@@ -142,10 +142,26 @@ export function useDeletePharmacistApplication() {
 }
 
 export type AnketaQuestionDto = { q: string; required: boolean };
+export type AnketaFieldDto = {
+  key: string;
+  label: string;
+  required: boolean;
+  kind: string;
+  hint?: string;
+};
+export type AnketaStageDto = {
+  id: string;
+  step: number;
+  title: string;
+  hint: string;
+  mode: "fields" | "questions";
+  fields?: AnketaFieldDto[];
+};
 export type AnketaQuestionsDto = {
   professional: AnketaQuestionDto[];
   situational: AnketaQuestionDto[];
   attitude: AnketaQuestionDto[];
+  stages?: AnketaStageDto[];
 };
 
 export function usePharmacistQuestions(enabled = true) {

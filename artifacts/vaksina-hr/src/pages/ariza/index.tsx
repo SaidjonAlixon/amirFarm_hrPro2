@@ -8,9 +8,11 @@ import { cn } from "@/lib/utils";
 import {
   CONSENT_TEXT,
   DEFAULT_ANKETA_QUESTIONS,
+  DEFAULT_ANKETA_STAGES,
   SKILL_LEVELS,
   STEPS,
   emptyAnketa,
+  fieldLabelMap,
   type AnketaQuestionsConfig,
   type AnketaState,
 } from "@/lib/pharmacist-apply-anketa";
@@ -88,6 +90,7 @@ export default function ArizaPublicPage() {
             professional: q.professional.filter((x) => x?.q).map((x) => ({ q: String(x.q), required: Boolean(x.required) })),
             situational: q.situational.filter((x) => x?.q).map((x) => ({ q: String(x.q), required: Boolean(x.required) })),
             attitude: q.attitude.filter((x) => x?.q).map((x) => ({ q: String(x.q), required: Boolean(x.required) })),
+            stages: Array.isArray(q.stages) && q.stages.length ? q.stages : DEFAULT_ANKETA_STAGES,
           });
         }
         setFaceOk(Boolean(data.faceOk));
@@ -101,6 +104,15 @@ export default function ArizaPublicPage() {
   }, [token]);
 
   const progress = useMemo(() => Math.round((step / 9) * 100), [step]);
+  const labels = useMemo(() => fieldLabelMap(questions.stages), [questions.stages]);
+  const fl = (key: string, fallback: string, stage?: string) =>
+    (stage && labels[`${stage}.${key}`]?.label) || labels[key]?.label || fallback;
+  const fr = (key: string, fallback = false, stage?: string) => {
+    const hit = (stage && labels[`${stage}.${key}`]) || labels[key];
+    return hit?.required !== undefined ? Boolean(hit.required) : fallback;
+  };
+  const stageTitle = (id: string, fallback: string) =>
+    questions.stages?.find((s) => s.id === id)?.title || fallback;
 
   const patch = (fn: (a: AnketaState) => AnketaState) => setAnketa((prev) => fn(prev));
 
@@ -250,7 +262,8 @@ export default function ArizaPublicPage() {
 
         {step === 1 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-semibold text-[#0b3a5c]">1. Shaxsiy ma’lumotlar</h2>
+            <h2 className="font-semibold text-[#0b3a5c]">{stageTitle("personal", "1. Shaxsiy ma’lumotlar")}</h2>
+            <p className="text-xs font-medium text-sky-800">{fl("photo", "3×4 rasm (yuz bilan)")}{fr("photo", true) ? " *" : ""}</p>
             <PhotoCapture
               value={photo && photo !== "saved" ? photo : null}
               faceOk={faceOk}
@@ -260,14 +273,14 @@ export default function ArizaPublicPage() {
             {photo === "saved" && faceOk ? (
               <p className="text-sm text-emerald-700">Rasm allaqachon saqlangan ✓</p>
             ) : null}
-            <Field label="F.I.Sh." required>
+            <Field label={fl("fullName", "F.I.Sh.")} required={fr("fullName", true)}>
               <Input value={p.fullName} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, fullName: e.target.value } }))} />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Tug‘ilgan sana" required>
+              <Field label={fl("birthDate", "Tug‘ilgan sana")} required={fr("birthDate", true)}>
                 <Input type="date" value={p.birthDate} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, birthDate: e.target.value } }))} />
               </Field>
-              <Field label="Jinsi">
+              <Field label={fl("gender", "Jinsi")} required={fr("gender")}>
                 <select
                   className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={p.gender}
@@ -280,35 +293,35 @@ export default function ArizaPublicPage() {
               </Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Mamlakat">
+              <Field label={fl("birthCountry", "Mamlakat")} required={fr("birthCountry")}>
                 <Input value={p.birthCountry} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, birthCountry: e.target.value } }))} />
               </Field>
-              <Field label="Viloyat">
+              <Field label={fl("birthRegion", "Viloyat")} required={fr("birthRegion")}>
                 <Input value={p.birthRegion} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, birthRegion: e.target.value } }))} />
               </Field>
-              <Field label="Shahar/tuman">
+              <Field label={fl("birthCity", "Shahar/tuman")} required={fr("birthCity")}>
                 <Input value={p.birthCity} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, birthCity: e.target.value } }))} />
               </Field>
             </div>
-            <Field label="Doimiy yashash manzili" required>
+            <Field label={fl("permanentAddress", "Doimiy yashash manzili")} required={fr("permanentAddress", true)}>
               <Input value={p.permanentAddress} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, permanentAddress: e.target.value } }))} />
             </Field>
-            <Field label="Hozirgi manzil" required>
+            <Field label={fl("currentAddress", "Hozirgi manzil")} required={fr("currentAddress", true)}>
               <Input value={p.currentAddress} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, currentAddress: e.target.value } }))} />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Telefon" required>
+              <Field label={fl("phone", "Telefon")} required={fr("phone", true)}>
                 <Input value={p.phone} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, phone: e.target.value } }))} placeholder="+998..." />
               </Field>
-              <Field label="Qo‘shimcha telefon">
+              <Field label={fl("phoneAlt", "Qo‘shimcha telefon")} required={fr("phoneAlt")}>
                 <Input value={p.phoneAlt} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, phoneAlt: e.target.value } }))} />
               </Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Telegram">
+              <Field label={fl("telegram", "Telegram")} required={fr("telegram")}>
                 <Input value={p.telegram} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, telegram: e.target.value } }))} placeholder="@username" />
               </Field>
-              <Field label="Email">
+              <Field label={fl("email", "Email")} required={fr("email")}>
                 <Input type="email" value={p.email} onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, email: e.target.value } }))} />
               </Field>
             </div>
@@ -319,31 +332,34 @@ export default function ArizaPublicPage() {
                 checked={p.consentPersonal}
                 onChange={(e) => patch((a) => ({ ...a, personal: { ...a.personal, consentPersonal: e.target.checked } }))}
               />
-              <span>Ma’lumotlarni ishga qabul jarayonida qayta ishlashga roziman *</span>
+              <span>
+                {fl("consentPersonal", "Ma’lumotlarni ishga qabul jarayonida qayta ishlashga roziman")}
+                {fr("consentPersonal", true) ? " *" : ""}
+              </span>
             </label>
           </section>
         ) : null}
 
         {step === 2 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-semibold text-[#0b3a5c]">2. Ta’lim</h2>
+            <h2 className="font-semibold text-[#0b3a5c]">{stageTitle("education", "2. Ta’lim")}</h2>
             {anketa.educations.map((ed, i) => (
               <div key={i} className="space-y-2 rounded-xl border border-slate-100 p-3">
-                <Field label="Ta’lim darajasi" required>
+                <Field label={fl("level", "Ta’lim darajasi")} required={fr("level", true)}>
                   <Input value={ed.level} onChange={(e) => patch((a) => {
                     const educations = [...a.educations];
                     educations[i] = { ...ed, level: e.target.value };
                     return { ...a, educations };
                   })} placeholder="Oliy / o‘rta maxsus..." />
                 </Field>
-                <Field label="O‘quv yurti" required>
+                <Field label={fl("school", "O‘quv yurti")} required={fr("school", true)}>
                   <Input value={ed.school} onChange={(e) => patch((a) => {
                     const educations = [...a.educations];
                     educations[i] = { ...ed, school: e.target.value };
                     return { ...a, educations };
                   })} />
                 </Field>
-                <Field label="Mutaxassislik">
+                <Field label={fl("specialty", "Mutaxassislik")} required={fr("specialty")}>
                   <Input value={ed.specialty} onChange={(e) => patch((a) => {
                     const educations = [...a.educations];
                     educations[i] = { ...ed, specialty: e.target.value };
@@ -351,14 +367,14 @@ export default function ArizaPublicPage() {
                   })} />
                 </Field>
                 <div className="grid grid-cols-2 gap-2">
-                  <Field label="Kirgan yil">
+                  <Field label={fl("startYear", "Kirgan yil")} required={fr("startYear")}>
                     <Input value={ed.startYear} onChange={(e) => patch((a) => {
                       const educations = [...a.educations];
                       educations[i] = { ...ed, startYear: e.target.value };
                       return { ...a, educations };
                     })} />
                   </Field>
-                  <Field label="Bitirgan yil">
+                  <Field label={fl("endYear", "Bitirgan yil")} required={fr("endYear")}>
                     <Input value={ed.endYear} onChange={(e) => patch((a) => {
                       const educations = [...a.educations];
                       educations[i] = { ...ed, endYear: e.target.value };
@@ -372,7 +388,7 @@ export default function ArizaPublicPage() {
                     educations[i] = { ...ed, pharmacyRelated: e.target.checked };
                     return { ...a, educations };
                   })} />
-                  Farmatsevtika bo‘yicha
+                  {fl("pharmacyRelated", "Farmatsevtika bo‘yicha")}
                 </label>
               </div>
             ))}
@@ -407,26 +423,26 @@ export default function ArizaPublicPage() {
 
         {step === 3 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-semibold text-[#0b3a5c]">3. Ish tajribasi</h2>
+            <h2 className="font-semibold text-[#0b3a5c]">{stageTitle("experience", "3. Ish tajribasi")}</h2>
             <label className="flex items-center gap-2 text-sm font-medium">
               <input
                 type="checkbox"
                 checked={anketa.noExperience}
                 onChange={(e) => patch((a) => ({ ...a, noExperience: e.target.checked, experiences: e.target.checked ? [] : a.experiences }))}
               />
-              Ish tajribam yo‘q
+              {fl("noExperience", "Ish tajribam yo‘q")}
             </label>
             {!anketa.noExperience
               ? anketa.experiences.map((ex, i) => (
                   <div key={i} className="space-y-2 rounded-xl border p-3">
-                    <Field label="Korxona" required>
+                    <Field label={fl("company", "Korxona")} required={fr("company", true)}>
                       <Input value={ex.company} onChange={(e) => patch((a) => {
                         const experiences = [...a.experiences];
                         experiences[i] = { ...ex, company: e.target.value };
                         return { ...a, experiences };
                       })} />
                     </Field>
-                    <Field label="Lavozim" required>
+                    <Field label={fl("position", "Lavozim")} required={fr("position", true)}>
                       <Input value={ex.position} onChange={(e) => patch((a) => {
                         const experiences = [...a.experiences];
                         experiences[i] = { ...ex, position: e.target.value };
@@ -434,14 +450,14 @@ export default function ArizaPublicPage() {
                       })} />
                     </Field>
                     <div className="grid grid-cols-2 gap-2">
-                      <Field label="Boshlagan">
+                      <Field label={fl("startDate", "Boshlagan", "experience")} required={fr("startDate", false, "experience")}>
                         <Input type="month" value={ex.startDate} onChange={(e) => patch((a) => {
                           const experiences = [...a.experiences];
                           experiences[i] = { ...ex, startDate: e.target.value };
                           return { ...a, experiences };
                         })} />
                       </Field>
-                      <Field label="Tugatgan">
+                      <Field label={fl("endDate", "Tugatgan", "experience")} required={fr("endDate", false, "experience")}>
                         <Input type="month" value={ex.endDate} onChange={(e) => patch((a) => {
                           const experiences = [...a.experiences];
                           experiences[i] = { ...ex, endDate: e.target.value };
@@ -449,14 +465,14 @@ export default function ArizaPublicPage() {
                         })} />
                       </Field>
                     </div>
-                    <Field label="Vazifalar">
+                    <Field label={fl("duties", "Vazifalar")} required={fr("duties")}>
                       <Textarea value={ex.duties} onChange={(e) => patch((a) => {
                         const experiences = [...a.experiences];
                         experiences[i] = { ...ex, duties: e.target.value };
                         return { ...a, experiences };
                       })} />
                     </Field>
-                    <Field label="Ketish sababi">
+                    <Field label={fl("leaveReason", "Ketish sababi")} required={fr("leaveReason")}>
                       <Input value={ex.leaveReason} onChange={(e) => patch((a) => {
                         const experiences = [...a.experiences];
                         experiences[i] = { ...ex, leaveReason: e.target.value };
@@ -495,10 +511,10 @@ export default function ArizaPublicPage() {
                 + Ish joyi qo‘shish
               </Button>
             ) : null}
-            <Field label="Farmasevt sifatida umumiy tajriba (yil)">
+            <Field label={fl("pharmacyExperienceYears", "Farmasevt sifatida umumiy tajriba (yil)")} required={fr("pharmacyExperienceYears")}>
               <Input value={anketa.pharmacyExperienceYears} onChange={(e) => patch((a) => ({ ...a, pharmacyExperienceYears: e.target.value }))} />
             </Field>
-            <Field label="Dorixona dasturlari">
+            <Field label={fl("pharmacySoftware", "Dorixona dasturlari")} required={fr("pharmacySoftware")}>
               <Input value={anketa.pharmacySoftware} onChange={(e) => patch((a) => ({ ...a, pharmacySoftware: e.target.value }))} />
             </Field>
           </section>
@@ -506,14 +522,14 @@ export default function ArizaPublicPage() {
 
         {step === 4 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-semibold text-[#0b3a5c]">4. Ish sharoiti</h2>
-            <Field label="Lavozim" required>
+            <h2 className="font-semibold text-[#0b3a5c]">{stageTitle("conditions", "4. Ish sharoiti")}</h2>
+            <Field label={fl("desiredPosition", "Lavozim", "conditions")} required={fr("desiredPosition", true, "conditions")}>
               <Input value={c.desiredPosition} onChange={(e) => patch((a) => ({ ...a, conditions: { ...a.conditions, desiredPosition: e.target.value } }))} />
             </Field>
-            <Field label="Filial / tumanlar">
+            <Field label={fl("branches", "Filial / tumanlar", "conditions")} required={fr("branches", false, "conditions")}>
               <Input value={c.branches} onChange={(e) => patch((a) => ({ ...a, conditions: { ...a.conditions, branches: e.target.value } }))} />
             </Field>
-            <Field label="Smena" required>
+            <Field label={fl("shifts", "Smena", "conditions")} required={fr("shifts", true, "conditions")}>
               <select
                 className="h-10 w-full rounded-md border px-3 text-sm"
                 value={c.shifts}
@@ -526,23 +542,23 @@ export default function ArizaPublicPage() {
                 <option value="Har qanday">Har qanday</option>
               </select>
             </Field>
-            <Field label="Tungi smena">
+            <Field label={fl("nightShift", "Tungi smena")} required={fr("nightShift")}>
               <select className="h-10 w-full rounded-md border px-3 text-sm" value={c.nightShift} onChange={(e) => patch((a) => ({ ...a, conditions: { ...a.conditions, nightShift: e.target.value } }))}>
                 <option value="">—</option>
                 <option value="Ha">Ha</option>
                 <option value="Yo‘q">Yo‘q</option>
               </select>
             </Field>
-            <Field label="Dam kunlari ishlash">
+            <Field label={fl("weekendWork", "Dam kunlari ishlash")} required={fr("weekendWork")}>
               <Input value={c.weekendWork} onChange={(e) => patch((a) => ({ ...a, conditions: { ...a.conditions, weekendWork: e.target.value } }))} />
             </Field>
-            <Field label="Qachondan boshlay olasiz" required>
+            <Field label={fl("startDate", "Qachondan boshlay olasiz", "conditions")} required={fr("startDate", true, "conditions")}>
               <Input type="date" value={c.startDate} onChange={(e) => patch((a) => ({ ...a, conditions: { ...a.conditions, startDate: e.target.value } }))} />
             </Field>
-            <Field label="Kutilgan maosh">
+            <Field label={fl("expectedSalary", "Kutilgan maosh")} required={fr("expectedSalary")}>
               <Input value={c.expectedSalary} onChange={(e) => patch((a) => ({ ...a, conditions: { ...a.conditions, expectedSalary: e.target.value } }))} />
             </Field>
-            <Field label="Nima uchun aynan bizda?" required>
+            <Field label={fl("whyUs", "Nima uchun aynan bizda?")} required={fr("whyUs", true)}>
               <Textarea value={c.whyUs} onChange={(e) => patch((a) => ({ ...a, conditions: { ...a.conditions, whyUs: e.target.value } }))} rows={4} />
             </Field>
           </section>
@@ -550,7 +566,7 @@ export default function ArizaPublicPage() {
 
         {step === 5 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-semibold text-[#0b3a5c]">5. Kasbiy savollar</h2>
+            <h2 className="font-semibold text-[#0b3a5c]">{stageTitle("professional", "5. Kasbiy savollar")}</h2>
             {questions.professional.map((item) => (
               <Field key={item.q} label={item.q} required={item.required}>
                 <Textarea
@@ -570,7 +586,7 @@ export default function ArizaPublicPage() {
 
         {step === 6 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-semibold text-[#0b3a5c]">6. Vaziyatli savollar</h2>
+            <h2 className="font-semibold text-[#0b3a5c]">{stageTitle("situational", "6. Vaziyatli savollar")}</h2>
             {questions.situational.map((item) => (
               <Field key={item.q} label={item.q} required={item.required}>
                 <Textarea
@@ -590,7 +606,7 @@ export default function ArizaPublicPage() {
 
         {step === 7 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-semibold text-[#0b3a5c]">7. Shaxsiy munosabat</h2>
+            <h2 className="font-semibold text-[#0b3a5c]">{stageTitle("attitude", "7. Shaxsiy munosabat")}</h2>
             {questions.attitude.map((item) => (
               <Field key={item.q} label={item.q} required={item.required}>
                 <Textarea
@@ -610,9 +626,13 @@ export default function ArizaPublicPage() {
 
         {step === 8 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-semibold text-[#0b3a5c]">8. Tillar va kompyuter</h2>
+            <h2 className="font-semibold text-[#0b3a5c]">{stageTitle("languages", "8. Tillar va kompyuter")}</h2>
             {(["uz", "ru", "en"] as const).map((k) => (
-              <Field key={k} label={k === "uz" ? "O‘zbek" : k === "ru" ? "Rus" : "Ingliz"} required={k === "uz"}>
+              <Field
+                key={k}
+                label={fl(k, k === "uz" ? "O‘zbek" : k === "ru" ? "Rus" : "Ingliz")}
+                required={fr(k, k === "uz")}
+              >
                 <select
                   className="h-10 w-full rounded-md border px-3 text-sm"
                   value={anketa.languages[k]}
@@ -630,7 +650,8 @@ export default function ArizaPublicPage() {
             {(["word", "excel", "pharmacySoft", "cashSoft"] as const).map((k) => (
               <Field
                 key={k}
-                label={k === "word" ? "Word" : k === "excel" ? "Excel" : k === "pharmacySoft" ? "Dorixona dasturi" : "Kassa"}
+                label={fl(k, k === "word" ? "Word" : k === "excel" ? "Excel" : k === "pharmacySoft" ? "Dorixona dasturi" : "Kassa")}
+                required={fr(k)}
               >
                 <select
                   className="h-10 w-full rounded-md border px-3 text-sm"
@@ -651,7 +672,7 @@ export default function ArizaPublicPage() {
 
         {step === 9 ? (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-semibold text-[#0b3a5c]">9. Rozilik va yuborish</h2>
+            <h2 className="font-semibold text-[#0b3a5c]">{stageTitle("consent", "9. Rozilik va yuborish")}</h2>
             <div className="rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">{CONSENT_TEXT}</div>
             <label className="flex items-start gap-2 text-sm">
               <input
@@ -660,7 +681,10 @@ export default function ArizaPublicPage() {
                 checked={anketa.consent.dataAccurate}
                 onChange={(e) => patch((a) => ({ ...a, consent: { ...a.consent, dataAccurate: e.target.checked } }))}
               />
-              <span>Ma’lumotlarim to‘g‘ri ekanligini tasdiqlayman *</span>
+              <span>
+                {fl("dataAccurate", "Ma’lumotlarim to‘g‘ri ekanligini tasdiqlayman")}
+                {fr("dataAccurate", true) ? " *" : ""}
+              </span>
             </label>
             <label className="flex items-start gap-2 text-sm">
               <input
@@ -669,7 +693,10 @@ export default function ArizaPublicPage() {
                 checked={anketa.consent.dataProcessing}
                 onChange={(e) => patch((a) => ({ ...a, consent: { ...a.consent, dataProcessing: e.target.checked } }))}
               />
-              <span>Shaxsiy ma’lumotlarni qayta ishlashga roziman *</span>
+              <span>
+                {fl("dataProcessing", "Shaxsiy ma’lumotlarni qayta ishlashga roziman")}
+                {fr("dataProcessing", true) ? " *" : ""}
+              </span>
             </label>
             {!faceOk ? (
               <p className="text-sm text-rose-600">3×4 rasm va yuz tekshiruvi majburiy — 1-bosqichga qayting.</p>

@@ -17,11 +17,138 @@ export function canManagePharmacistApply(role?: string | null) {
 
 export type AnketaQuestion = { q: string; required: boolean };
 
+export type AnketaFieldDef = {
+  key: string;
+  label: string;
+  required: boolean;
+  kind: "text" | "photo" | "checkbox" | "select" | "textarea" | "date" | "info";
+  hint?: string;
+};
+
+export type AnketaStageDef = {
+  id: string;
+  step: number;
+  title: string;
+  hint: string;
+  mode: "fields" | "questions";
+  fields?: AnketaFieldDef[];
+};
+
 export type AnketaQuestionsConfig = {
   professional: AnketaQuestion[];
   situational: AnketaQuestion[];
   attitude: AnketaQuestion[];
+  stages: AnketaStageDef[];
 };
+
+/** Default stage fields — admin label/required ni o‘zgartirishi mumkin */
+export const DEFAULT_ANKETA_STAGES: AnketaStageDef[] = [
+  {
+    id: "personal",
+    step: 1,
+    title: "1. Shaxsiy ma’lumotlar",
+    hint: "3×4 rasm, F.I.Sh., telefon, manzil",
+    mode: "fields",
+    fields: [
+      { key: "photo", label: "3×4 rasm (yuz bilan)", required: true, kind: "photo", hint: "Anketaning o‘ng yuqorisida" },
+      { key: "fullName", label: "F.I.Sh.", required: true, kind: "text" },
+      { key: "birthDate", label: "Tug‘ilgan sana", required: true, kind: "date" },
+      { key: "gender", label: "Jinsi", required: false, kind: "select" },
+      { key: "birthCountry", label: "Mamlakat", required: false, kind: "text" },
+      { key: "birthRegion", label: "Viloyat", required: false, kind: "text" },
+      { key: "birthCity", label: "Shahar/tuman", required: false, kind: "text" },
+      { key: "permanentAddress", label: "Doimiy yashash manzili", required: true, kind: "text" },
+      { key: "currentAddress", label: "Hozirgi manzil", required: true, kind: "text" },
+      { key: "phone", label: "Telefon", required: true, kind: "text" },
+      { key: "phoneAlt", label: "Qo‘shimcha telefon", required: false, kind: "text" },
+      { key: "telegram", label: "Telegram", required: false, kind: "text" },
+      { key: "email", label: "Email", required: false, kind: "text" },
+      { key: "consentPersonal", label: "Ma’lumotlarni qayta ishlashga rozilik", required: true, kind: "checkbox" },
+    ],
+  },
+  {
+    id: "education",
+    step: 2,
+    title: "2. Ta’lim",
+    hint: "O‘quv yurti, mutaxassislik",
+    mode: "fields",
+    fields: [
+      { key: "level", label: "Ta’lim darajasi", required: true, kind: "text" },
+      { key: "school", label: "O‘quv yurti", required: true, kind: "text" },
+      { key: "specialty", label: "Mutaxassislik", required: false, kind: "text" },
+      { key: "startYear", label: "Kirgan yil", required: false, kind: "text" },
+      { key: "endYear", label: "Bitirgan yil", required: false, kind: "text" },
+      { key: "pharmacyRelated", label: "Farmatsevtika bo‘yicha", required: false, kind: "checkbox" },
+    ],
+  },
+  {
+    id: "experience",
+    step: 3,
+    title: "3. Ish tajribasi",
+    hint: "Korxona, lavozim",
+    mode: "fields",
+    fields: [
+      { key: "noExperience", label: "Ish tajribam yo‘q", required: false, kind: "checkbox" },
+      { key: "company", label: "Korxona", required: true, kind: "text" },
+      { key: "position", label: "Lavozim", required: true, kind: "text" },
+      { key: "startDate", label: "Boshlagan", required: false, kind: "date" },
+      { key: "endDate", label: "Tugatgan", required: false, kind: "date" },
+      { key: "duties", label: "Vazifalar", required: false, kind: "textarea" },
+      { key: "leaveReason", label: "Ketish sababi", required: false, kind: "text" },
+      { key: "pharmacyExperienceYears", label: "Farmasevt sifatida umumiy tajriba (yil)", required: false, kind: "text" },
+      { key: "pharmacySoftware", label: "Dorixona dasturlari", required: false, kind: "text" },
+    ],
+  },
+  {
+    id: "conditions",
+    step: 4,
+    title: "4. Ish sharoiti",
+    hint: "Lavozim, smena, maosh",
+    mode: "fields",
+    fields: [
+      { key: "desiredPosition", label: "Lavozim", required: true, kind: "text" },
+      { key: "branches", label: "Filial / tumanlar", required: false, kind: "text" },
+      { key: "shifts", label: "Smena", required: true, kind: "select" },
+      { key: "nightShift", label: "Tungi smena", required: false, kind: "select" },
+      { key: "weekendWork", label: "Dam kunlari ishlash", required: false, kind: "text" },
+      { key: "startDate", label: "Qachondan boshlay olasiz", required: true, kind: "date" },
+      { key: "expectedSalary", label: "Kutilgan maosh", required: false, kind: "text" },
+      { key: "whyUs", label: "Nima uchun aynan bizda?", required: true, kind: "textarea" },
+    ],
+  },
+  { id: "professional", step: 5, title: "5. Kasbiy savollar", hint: "Matnli savollar", mode: "questions" },
+  { id: "situational", step: 6, title: "6. Vaziyatli savollar", hint: "Matnli savollar", mode: "questions" },
+  { id: "attitude", step: 7, title: "7. Shaxsiy / munosabat", hint: "Matnli savollar", mode: "questions" },
+  {
+    id: "languages",
+    step: 8,
+    title: "8. Tillar va kompyuter",
+    hint: "Tillar va dasturlar",
+    mode: "fields",
+    fields: [
+      { key: "uz", label: "O‘zbek tili", required: true, kind: "select" },
+      { key: "ru", label: "Rus tili", required: false, kind: "select" },
+      { key: "en", label: "Ingliz tili", required: false, kind: "select" },
+      { key: "other", label: "Boshqa til", required: false, kind: "text" },
+      { key: "word", label: "Word", required: false, kind: "select" },
+      { key: "excel", label: "Excel", required: false, kind: "select" },
+      { key: "pharmacySoft", label: "Dorixona dasturi", required: false, kind: "select" },
+      { key: "cashSoft", label: "Kassa", required: false, kind: "select" },
+    ],
+  },
+  {
+    id: "consent",
+    step: 9,
+    title: "9. Rozilik va yuborish",
+    hint: "Tasdiq",
+    mode: "fields",
+    fields: [
+      { key: "dataAccurate", label: "Ma’lumotlarim to‘g‘ri ekanligini tasdiqlayman", required: true, kind: "checkbox" },
+      { key: "dataProcessing", label: "Shaxsiy ma’lumotlarni qayta ishlashga roziman", required: true, kind: "checkbox" },
+      { key: "consentText", label: "Rozilik matni (ko‘rsatiladi)", required: false, kind: "info" },
+    ],
+  },
+];
 
 /** Default (seed) — admin o‘zgartirmaguncha shu ishlatiladi */
 export const DEFAULT_ANKETA_QUESTIONS: AnketaQuestionsConfig = {
@@ -80,6 +207,7 @@ export const DEFAULT_ANKETA_QUESTIONS: AnketaQuestionsConfig = {
     { q: "Besh yil ichida kasbiy jihatdan qayerga erishmoqchisiz?", required: false },
     { q: "O‘zingiz haqingizda qo‘shimcha ma’lumot bering.", required: false },
   ],
+  stages: DEFAULT_ANKETA_STAGES,
 };
 
 function normalizeQuestionList(raw: unknown): AnketaQuestion[] {
@@ -95,17 +223,56 @@ function normalizeQuestionList(raw: unknown): AnketaQuestion[] {
   return out;
 }
 
+function normalizeStages(raw: unknown): AnketaStageDef[] {
+  if (!Array.isArray(raw) || !raw.length) return structuredClone(DEFAULT_ANKETA_STAGES);
+  const byId = new Map<string, any>();
+  for (const s of raw) {
+    const id = String((s as any)?.id || "").trim();
+    if (id) byId.set(id, s);
+  }
+  return DEFAULT_ANKETA_STAGES.map((def) => {
+    const incoming = byId.get(def.id);
+    if (!incoming) return structuredClone(def);
+    const title = String(incoming.title || def.title).trim() || def.title;
+    const hint = String(incoming.hint || def.hint || "").trim();
+    if (def.mode === "questions") {
+      return { ...def, title, hint: hint || def.hint };
+    }
+    const fieldMap = new Map<string, any>();
+    if (Array.isArray(incoming.fields)) {
+      for (const f of incoming.fields) {
+        const key = String(f?.key || "").trim();
+        if (key) fieldMap.set(key, f);
+      }
+    }
+    const fields = (def.fields || []).map((df) => {
+      const f = fieldMap.get(df.key);
+      if (!f) return { ...df };
+      const label = String(f.label || df.label).replace(/\s+/g, " ").trim() || df.label;
+      return {
+        ...df,
+        label,
+        required: f.required === undefined ? df.required : Boolean(f.required),
+        hint: f.hint != null ? String(f.hint) : df.hint,
+      };
+    });
+    return { ...def, title, hint: hint || def.hint, fields };
+  });
+}
+
 export function normalizeQuestionsConfig(raw: unknown): AnketaQuestionsConfig | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
   const professional = normalizeQuestionList(o.professional);
   const situational = normalizeQuestionList(o.situational);
   const attitude = normalizeQuestionList(o.attitude);
-  if (!professional.length && !situational.length && !attitude.length) return null;
+  const hasAny = professional.length || situational.length || attitude.length || Array.isArray(o.stages);
+  if (!hasAny) return null;
   return {
     professional: professional.length ? professional : DEFAULT_ANKETA_QUESTIONS.professional,
     situational: situational.length ? situational : DEFAULT_ANKETA_QUESTIONS.situational,
     attitude: attitude.length ? attitude : DEFAULT_ANKETA_QUESTIONS.attitude,
+    stages: normalizeStages(o.stages),
   };
 }
 
