@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link } from 'wouter';
 import { cn } from '@/lib/utils';
-import { isDeptHeadRole, isLimitedOfficeStaffRole } from '@/lib/roles';
 import { useI18n, navLabelForPath } from '@/i18n/I18nProvider';
 
 export type MobileNavItem = {
@@ -27,10 +26,10 @@ const ROLE_MOBILE_PATHS: Record<string, string[]> = {
   hr_auditor: ['/dashboard', '/vazifalar', '/employees', '/davomat/analytics', '/davomat-face'],
   recruiter: ['/dashboard', '/vazifalar', '/employees', '/davomat', '/davomat-face'],
   trainer: ['/dashboard', '/vazifalar', '/admin/atestatsiya', '/davomat-face', '/internships'],
-  mudir: ['/dashboard', '/vazifalar', '/atestatsiya', '/davomat-face', '/xodim-kerak'],
-  koordinator: ['/dashboard', '/vazifalar', '/davomat/ofisda', '/davomat-face', '/checklist'],
-  farmasevt: ['/dashboard', '/vazifalar', '/atestatsiya', '/davomat-face', '/ehtiyoj'],
-  stajyor: ['/kirish', '/atestatsiya', '/javob-olish', '/davomat-face', '/reyting'],
+  mudir: ['/dashboard', '/javob-olish', '/vazifalar', '/davomat-face', '/xodim-kerak'],
+  koordinator: ['/dashboard', '/javob-olish', '/vazifalar', '/davomat-face', '/checklist'],
+  farmasevt: ['/dashboard', '/javob-olish', '/vazifalar', '/davomat-face', '/ehtiyoj'],
+  stajyor: ['/kirish', '/javob-olish', '/atestatsiya', '/davomat-face', '/reyting'],
   moliya: ['/dashboard', '/vazifalar', '/oylik', '/davomat'],
   sb: ['/dashboard', '/vazifalar', '/davomat-face', '/employees', '/davomat'],
   sb_boshliq: ['/dashboard', '/vazifalar', '/davomat-face', '/employees', '/davomat'],
@@ -89,6 +88,7 @@ const MOBILE_SHORT_KEYS: Record<string, string> = {
   '/davomat/ofisda': 'mobile.ofisda',
   '/it': 'mobile.it',
   '/tashkiliy-tuzilma': 'mobile.org',
+  '/javob-olish': 'nav.javobOlish',
 };
 
 function pathIsActive(location: string, path: string) {
@@ -105,12 +105,11 @@ function pickMobileItems(role: string, navItems: MobileNavItem[]): MobileNavItem
       '/davomat',
     ];
   let preferred = ensureVazifalar(base, byPath).filter((p) => p !== '/chat');
-  if (
-    (isLimitedOfficeStaffRole(role) || isDeptHeadRole(role)) &&
-    byPath.has('/javob-olish') &&
-    !preferred.includes('/javob-olish')
-  ) {
-    preferred = ['/javob-olish', ...preferred];
+  // Javob olish — menyuda bor bo‘lsa, mobil pastki panelda ham chiqsin (barcha rollar)
+  if (byPath.has('/javob-olish') && !preferred.includes('/javob-olish')) {
+    const afterHome = preferred.findIndex((p) => p === '/dashboard' || p === '/kirish');
+    const at = afterHome >= 0 ? afterHome + 1 : 0;
+    preferred = [...preferred.slice(0, at), '/javob-olish', ...preferred.slice(at)];
   }
   const maxItems = 6;
 

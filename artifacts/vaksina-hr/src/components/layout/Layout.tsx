@@ -962,41 +962,31 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     if (!next.some((i) => i.path === '/it')) {
       next = [...next, itNav];
     }
+    // Javob olish (ruxsat so‘rash) — barcha autentifikatsiyalangan rollar
+    if (!next.some((i) => i.path === '/javob-olish')) {
+      const dashIdx = next.findIndex((i) => i.path === '/dashboard');
+      const kirishIdx = next.findIndex((i) => i.path === '/kirish');
+      const anchor = dashIdx >= 0 ? dashIdx : kirishIdx;
+      const at = anchor >= 0 ? anchor + 1 : 0;
+      next = [...next.slice(0, at), javobNav, ...next.slice(at)];
+    }
     if (canViewSavdoPlan(role) && !next.some((i) => i.path === '/savdo-plan')) {
       const dashIdx = next.findIndex((i) => i.path === '/dashboard');
       const at = dashIdx >= 0 ? dashIdx + 1 : 0;
       next = [...next.slice(0, at), savdoPlanNav, ...next.slice(at)];
     }
     if (isLimitedOfficeStaffRole(role)) {
-      if (!next.some((i) => i.path === '/javob-olish')) {
-        next = [javobNav, ...next];
-      }
       if (canViewOmborxona(role) && !next.some((i) => i.path === '/omborxona-ish')) {
         next = [...next, omborIshNav];
       }
       return next;
     }
-    // HR — Javob olish holatini kuzatish (Asosiy)
+    // HR — Javob olish holatini kuzatish (Asosiy); o‘zlari ham so‘rov yubora oladi (yuqorida)
     if (hasHrOversightNav(role) && !next.some((i) => i.path === '/javob-olish/holat')) {
+      const javobIdx = next.findIndex((i) => i.path === '/javob-olish');
       const dashIdx = next.findIndex((i) => i.path === '/dashboard');
-      const at = dashIdx >= 0 ? dashIdx + 1 : 0;
+      const at = javobIdx >= 0 ? javobIdx + 1 : dashIdx >= 0 ? dashIdx + 1 : 0;
       next = [...next.slice(0, at), javobHolatNav, ...next.slice(at)];
-    }
-    // Farmasevt / mudir / stajyor / ofis — Javob olish Asosiyda doim ko‘rinsin
-    if (
-      (role === 'farmasevt' ||
-        role === 'mudir' ||
-        role === 'stajyor' ||
-        role === 'koordinator' ||
-        role === 'admin' ||
-        isDirectorRole(role) ||
-        isDeptHeadRole(role) ||
-        isLimitedOfficeStaffRole(role)) &&
-      !next.some((i) => i.path === '/javob-olish')
-    ) {
-      const dashIdx = next.findIndex((i) => i.path === '/dashboard');
-      const at = dashIdx >= 0 ? dashIdx + 1 : 0;
-      next = [...next.slice(0, at), javobNav, ...next.slice(at)];
     }
     if (!hasHrOversightNav(role)) {
       if (!next.some((i) => i.path === '/vazifalar')) {
