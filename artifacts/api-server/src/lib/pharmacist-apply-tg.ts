@@ -31,15 +31,37 @@ export async function sendDocumentWithToken(
   return data;
 }
 
+export type ApplyBotReplyMarkup =
+  | {
+      keyboard: Array<Array<{ text: string }>>;
+      resize_keyboard?: boolean;
+      is_persistent?: boolean;
+    }
+  | { remove_keyboard: true };
+
+async function tgFetchJson(url: string, init?: RequestInit, tries = 4): Promise<any> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(25_000) });
+      return await res.json();
+    } catch (err) {
+      last = err;
+      await new Promise((r) => setTimeout(r, 600 * (i + 1)));
+    }
+  }
+  throw last instanceof Error ? last : new Error("Telegram ulanmadi");
+}
+
 export async function sendMessageWithToken(
   botToken: string,
   chatId: string | number,
   text: string,
-  opts?: { parseMode?: "HTML" | "Markdown" },
+  opts?: { parseMode?: "HTML" | "Markdown"; replyMarkup?: ApplyBotReplyMarkup },
 ) {
   const token = botToken.trim();
   if (!token) throw new Error("Bot token yo‘q");
-  const res = await fetch(`${TG_API}/bot${token}/sendMessage`, {
+  const data = await tgFetchJson(`${TG_API}/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -47,10 +69,9 @@ export async function sendMessageWithToken(
       text: text.slice(0, 4000),
       parse_mode: opts?.parseMode,
       disable_web_page_preview: true,
+      reply_markup: opts?.replyMarkup,
     }),
-    signal: AbortSignal.timeout(20_000),
   });
-  const data = (await res.json()) as { ok?: boolean; description?: string };
   if (!data.ok) throw new Error(data.description || "Telegram sendMessage xato");
   return data;
 }
@@ -79,8 +100,44 @@ export async function tgGetUpdates(botToken: string, offset?: number) {
 }
 
 export async function tgDeleteWebhook(botToken: string) {
-  await fetch(`${TG_API}/bot${botToken.trim()}/deleteWebhook?drop_pending_updates=false`, {
+  await tgFetchJson(
+    `${TG_API}/bot${botToken.trim()}/deleteWebhook?drop_pending_updates=false`,
+    { method: "POST" },
+  );
+}
+
+export async function tgSetWebhook(botToken: string, url: string, secret?: string) {
+  const data = await tgFetchJson(`${TG_API}/bot${botToken.trim()}/setWebhook`, {
     method: "POST",
-    signal: AbortSignal.timeout(10_000),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      url,
+      secret_token: secret || undefined,
+      allowed_updates: ["message"],
+      drop_pending_updates: false,
+    }),
+  });
+  if (!data.ok) throw new Error(data.description || "setWebhook xato");
+  return data;
+}
+
+export async function tgGetWebhookInfo(botToken: string) {
+  const data = await tgFetchJson(`${TG_API}/bot${botToken.trim()}/getWebhookInfo`);
+  return data?.result as { url?: string } | undefined;
+}
+
+export async function tgSetMyCommands(botToken: string) {
+  await tgFetchJson(`${TG_API}/bot${botToken.trim()}/setMyCommands`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      commands: [
+        { command: "start", description: "Menyu" },
+        { command: "link", description: "Yangi anketa linki" },
+        { command: "stat", description: "Statistika" },
+        { command: "list", description: "So‘nggi arizalar" },
+        { command: "help", description: "Yordam" },
+      ],
+    }),
   });
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   Copy,
@@ -36,6 +36,56 @@ import {
 } from "@/lib/pharmacist-apply-api";
 import { PharmacistObyektivkaView } from "./PharmacistObyektivkaView";
 import { PharmacistQuestionsEditor } from "./PharmacistQuestionsEditor";
+
+function ListPhoto({ src, hasPhoto }: { src?: string | null; hasPhoto?: boolean }) {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!src) {
+      setBlobUrl(null);
+      setFailed(false);
+      return;
+    }
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    void (async () => {
+      try {
+        const res = await fetch(src, { credentials: "include" });
+        if (!res.ok) throw new Error("photo");
+        const blob = await res.blob();
+        objectUrl = URL.createObjectURL(blob);
+        if (!cancelled) {
+          setBlobUrl(objectUrl);
+          setFailed(false);
+        } else {
+          URL.revokeObjectURL(objectUrl);
+        }
+      } catch {
+        if (!cancelled) {
+          setBlobUrl(null);
+          setFailed(true);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src]);
+
+  return (
+    <div className="h-12 w-9 shrink-0 overflow-hidden rounded border border-slate-300 bg-slate-100">
+      {blobUrl && !failed ? (
+        <img src={blobUrl} alt="" className="h-full w-full object-cover object-top" />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center text-[9px] text-slate-400">
+          {hasPhoto && !failed ? "…" : "—"}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function fmt(iso?: string | null) {
   if (!iso) return "—";
@@ -387,7 +437,13 @@ export function PharmacistApplyPanel() {
                       {String(row.applicationNo)}
                     </td>
                     <td className="px-4 py-3 align-middle font-medium text-foreground">
-                      <span className="line-clamp-2">{String(row.fullName || "—")}</span>
+                      <div className="flex items-center gap-2.5">
+                        <ListPhoto
+                          src={row.hasPhoto ? String(row.photoSrc || `/api/pharmacist-apply/applications/${row.id}/photo`) : null}
+                          hasPhoto={Boolean(row.hasPhoto)}
+                        />
+                        <span className="line-clamp-2">{String(row.fullName || "—")}</span>
+                      </div>
                     </td>
                     <td className="px-4 py-3 align-middle whitespace-nowrap text-muted-foreground">
                       {String(row.phone || "—")}

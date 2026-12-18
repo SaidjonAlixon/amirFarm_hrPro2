@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import {
   db,
   pharmacistApplyInvitesTable,
@@ -10,6 +10,7 @@ import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { storeUploadBuffer, readLocalUpload, readBlobUpload } from "../lib/blob-storage";
 import { buildPharmacistApplicationPdf } from "../lib/pharmacist-apply-pdf";
 import { sendDocumentWithToken } from "../lib/pharmacist-apply-tg";
+import { handlePharmacistApplyBotMessage, notifyStatusChanged } from "../lib/pharmacist-apply-bot";
 import { testGeminiApiKey, verifyPharmacistPhotoWithGemini } from "../lib/pharmacist-apply-gemini";
 import {
   addAppEvent,
@@ -29,6 +30,35 @@ import {
 } from "../lib/pharmacist-apply-core";
 
 const router: IRouter = Router();
+
+function verifyApplyWebhook(header: string | undefined) {
+  const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+  if (!secret) return true;
+  return header === secret;
+}
+
+/** Xabardor bot — Telegram yangilanishlari */
+router.post("/pharmacist-apply/telegram/webhook", async (req, res) => {
+  if (!verifyApplyWebhook(req.header("x-telegram-bot-api-secret-token") || undefined)) {
+    res.status(401).json({ error: "Webhook secret noto‘g‘ri" });
+    return;
+  }
+  res.status(200).json({ ok: true });
+  try {
+    const settings = await getApplySettings();
+    const token = settings?.botToken?.trim() || "";
+    const mainBot = process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
+    if (!token || token === mainBot) return;
+    const msg = req.body?.message;
+    const text = typeof msg?.text === "string" ? msg.text : "";
+    const fromId = Number(msg?.from?.id);
+    const chatId = Number(msg?.chat?.id);
+    if (!text || !fromId || !chatId) return;
+    await handlePharmacistApplyBotMessage({ token, chatId, fromId, text });
+  } catch (err) {
+    console.error("pharmacist-apply telegram webhook", err);
+  }
+});
 
 function deny(role: string | undefined, res: { status(c: number): { json(b: unknown): void } }) {
   if (!canManagePharmacistApply(role)) {
@@ -217,6 +247,7 @@ router.get("/pharmacist-apply/applications", requireAuth, async (req: AuthReques
         createdAt: pharmacistApplicationsTable.createdAt,
         inviteStatus: pharmacistApplyInvitesTable.status,
         expiresAt: pharmacistApplyInvitesTable.expiresAt,
+        hasPhoto: sql<boolean>`(${pharmacistApplicationsTable.photoData} IS NOT NULL OR ${pharmacistApplicationsTable.photoUrl} IS NOT NULL)`,
       })
       .from(pharmacistApplicationsTable)
       .leftJoin(
@@ -231,7 +262,13 @@ router.get("/pharmacist-apply/applications", requireAuth, async (req: AuthReques
       const hay = `${row.fullName || ""} ${row.phone || ""} ${row.applicationNo}`.toLowerCase();
       return hay.includes(q.toLowerCase());
     });
-    res.json({ items: filtered });
+    res.json({
+      items: filtered.map((row) => ({
+        ...row,
+        hasPhoto: Boolean(row.hasPhoto),
+        photoSrc: row.hasPhoto ? `/api/pharmacist-apply/applications/${row.id}/photo` : null,
+      })),
+    });
   } catch (err) {
     console.error("GET pharmacist-apply/applications", err);
     res.status(500).json({ error: "Arizalar yuklanmadi" });
@@ -382,6 +419,13 @@ router.patch("/pharmacist-apply/applications/:id/status", requireAuth, async (re
       actorUserId: req.userId,
       note,
     });
+    void notifyStatusChanged({
+      applicationNo: app.applicationNo,
+      fullName: app.fullName,
+      phone: app.phone,
+      fromStatus: app.status,
+      toStatus,
+    }).catch((err) => console.error("pharmacist-apply status telegram", err));
     res.json({ ok: true, status: toStatus });
   } catch (err) {
     console.error("PATCH pharmacist-apply status", err);
