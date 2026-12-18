@@ -38,6 +38,10 @@ import {
   isGroupChat,
   messageHasImage,
 } from "../lib/telegram-support";
+import {
+  canManagePharmacistApply,
+  createInvite,
+} from "../lib/pharmacist-apply-core";
 
 const router: IRouter = Router();
 const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
@@ -246,6 +250,7 @@ function helpText(isAdmin = false): string {
     `/start — boshidan boshlash`,
     `/holat yoki /kirish — yangi «Platformaga kirish» havolasi`,
     `/davomat — Face ID davomat (Mini App)`,
+    `/link — yangi farmasevt anketa linki (HR/admin)`,
     `/chiqish — Telegram bog‘lanishni uzish`,
     `/yordam — yordam`,
   ];
@@ -254,6 +259,41 @@ function helpText(isAdmin = false): string {
   }
   lines.push(``, `Login/parolni yuqoridagi namuna tartibda yuboring.`);
   return lines.join("\n");
+}
+
+/** Asosiy xodim boti: HR/admin /link bilan yangi 24 soatlik anketa linki oladi */
+async function handlePharmacistLinkCommand(chatId: number, fromId: number) {
+  const linked = await findUserByTelegramId(String(fromId));
+  if (!linked || !canSignIn(linked.status)) {
+    await sendMessage(chatId, "Avval login va parol yuboring.\n/start");
+    return;
+  }
+  if (!canManagePharmacistApply(linked.role)) {
+    await sendMessage(chatId, "Bu buyruq faqat HR va admin uchun.\nYordam: /yordam");
+    return;
+  }
+  try {
+    const created = await createInvite({
+      source: "bot",
+      createdById: linked.id,
+      createdByTgId: String(fromId),
+    });
+    await sendMessage(
+      chatId,
+      [
+        `<b>Yangi farmasevt anketa linki</b>`,
+        `24 soat, 1 marta.`,
+        ``,
+        created.url,
+        ``,
+        `Ariza: <code>${created.application.applicationNo}</code>`,
+      ].join("\n"),
+      { disable_web_page_preview: true },
+    );
+  } catch (err) {
+    console.error("telegram /link:", err);
+    await sendMessage(chatId, "Link yaratilmadi. Keyinroq qayta urinib ko‘ring.");
+  }
 }
 
 async function buildTelegramUsersExcel(): Promise<{
@@ -568,7 +608,17 @@ async function handleUpdate(update: TelegramUpdate) {
   const msg = update.message;
   if (!msg?.from || msg.from.is_bot) return;
 
+  const cmd = String(msg.text || "")
+    .trim()
+    .split(/\s+/)[0]
+    ?.split("@")[0]
+    ?.toLowerCase();
+
   if (isGroupChat(msg.chat)) {
+    if (cmd === "/link") {
+      await handlePharmacistLinkCommand(msg.chat.id, msg.from.id);
+      return;
+    }
     await runSupportTask(() => handleGroupSupportMessage(msg));
     return;
   }
@@ -626,6 +676,10 @@ async function handleUpdate(update: TelegramUpdate) {
       return;
     }
     await sendDavomatMiniApp(chatId, linked, String(fromId));
+    return;
+  }
+  if (cmd === "/link") {
+    await handlePharmacistLinkCommand(chatId, fromId);
     return;
   }
   if (text === "/chiqish" || text === "/logout") {
@@ -884,6 +938,7 @@ router.post("/telegram/setup", async (req, res): Promise<void> => {
       { command: "start", description: "Boshlash / kirish" },
       { command: "holat", description: "Akkaunt va Mini App" },
       { command: "davomat", description: "Face ID davomat" },
+      { command: "link", description: "Yangi farmasevt anketa linki" },
       { command: "hisobot", description: "Admin: Telegram Excel hisobot" },
       { command: "chiqish", description: "Bog‘lanishni uzish" },
       { command: "yordam", description: "Yordam" },

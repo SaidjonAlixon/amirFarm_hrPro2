@@ -49,6 +49,29 @@ if (!isVercel) {
     // Lokatsiya boti — faqat productionda (BACKGROUND_JOBS != 0)
     startFilialBotPollingJob();
     startPharmacistApplyBotPolling();
+    void import("./lib/telegram")
+      .then(async ({ isTelegramConfigured, getWebhookInfo, setWebhook, setMyCommands, publicAppUrl }) => {
+        if (!isTelegramConfigured()) return;
+        await setMyCommands([
+          { command: "start", description: "Boshlash / kirish" },
+          { command: "holat", description: "Akkaunt va Mini App" },
+          { command: "davomat", description: "Face ID davomat" },
+          { command: "link", description: "Yangi farmasevt anketa linki" },
+          { command: "hisobot", description: "Admin: Telegram Excel hisobot" },
+          { command: "chiqish", description: "Bog‘lanishni uzish" },
+          { command: "yordam", description: "Yordam" },
+        ]);
+        const base = publicAppUrl();
+        if (!base) return;
+        const want = `${base}/api/telegram/webhook`;
+        const info = await getWebhookInfo();
+        if (!info?.url || info.url !== want) {
+          const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+          await setWebhook(want, secret);
+          logger.info({ webhookUrl: want }, "Xodim bot webhook qayta o‘rnatildi");
+        }
+      })
+      .catch((err) => logger.warn({ err }, "Xodim bot webhook/commands ensure xato"));
     startVacancyReminderJob();
     startDavomatReminderJob();
     startTaskReminderJob();

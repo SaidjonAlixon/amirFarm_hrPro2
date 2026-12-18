@@ -15,7 +15,10 @@ async function tick() {
   try {
     const settings = await getApplySettings();
     const token = settings?.botToken?.trim() || "";
-    if (!token || !settings?.groupChatId) {
+    const mainBot = process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
+    // Asosiy xodim boti webhook bilan ishlaydi — getUpdates uni buzmasin.
+    // Link berish endi xodim botida /link orqali.
+    if (!token || token === mainBot) {
       timer = setTimeout(tick, 15_000);
       return;
     }

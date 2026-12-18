@@ -524,8 +524,8 @@ export function PharmacistApplyPanel() {
               <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://amirpharmacyhr.uz" />
             </label>
             <p className="text-[11px] text-muted-foreground">
-              Botga /link — yangi 24 soatlik link. Anketa PDF guruhga yuboriladi. Gemini kaliti 3×4 rasmni serverda
-              tekshiradi (yuz yo‘q bo‘lsa anketa yakunlanmaydi).
+              Yangi 24 soatlik link: xodim botida /link (HR akkaunt bog‘langan bo‘lsin). Anketa PDF guruhga
+              yuboriladi. Gemini kaliti 3×4 rasmni serverda tekshiradi.
             </p>
           </div>
           <DialogFooter>
