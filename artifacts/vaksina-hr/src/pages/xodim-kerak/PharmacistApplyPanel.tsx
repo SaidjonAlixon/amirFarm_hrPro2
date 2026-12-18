@@ -76,11 +76,11 @@ function ListPhoto({ src, hasPhoto }: { src?: string | null; hasPhoto?: boolean 
   }, [src]);
 
   return (
-    <div className="h-12 w-9 shrink-0 overflow-hidden rounded border border-slate-300 bg-slate-100">
+    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-slate-300 bg-slate-100 shadow-sm">
       {blobUrl && !failed ? (
         <img src={blobUrl} alt="" className="h-full w-full object-cover object-top" />
       ) : (
-        <div className="flex h-full w-full items-center justify-center text-[9px] text-slate-400">
+        <div className="flex h-full w-full items-center justify-center text-[10px] text-slate-400">
           {hasPhoto && !failed ? "…" : "—"}
         </div>
       )}

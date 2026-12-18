@@ -283,7 +283,7 @@ router.get("/pharmacist-apply/applications", requireAuth, async (req: AuthReques
         createdAt: pharmacistApplicationsTable.createdAt,
         inviteStatus: pharmacistApplyInvitesTable.status,
         expiresAt: pharmacistApplyInvitesTable.expiresAt,
-        hasPhoto: sql<boolean>`(${pharmacistApplicationsTable.photoData} IS NOT NULL OR ${pharmacistApplicationsTable.photoUrl} IS NOT NULL)`,
+        hasPhoto: sql<boolean>`(length(coalesce(${pharmacistApplicationsTable.photoData}, '')) > 20 OR length(coalesce(${pharmacistApplicationsTable.photoUrl}, '')) > 0)`,
       })
       .from(pharmacistApplicationsTable)
       .leftJoin(
@@ -301,8 +301,11 @@ router.get("/pharmacist-apply/applications", requireAuth, async (req: AuthReques
     res.json({
       items: filtered.map((row) => ({
         ...row,
-        hasPhoto: Boolean(row.hasPhoto),
-        photoSrc: row.hasPhoto ? `/api/pharmacist-apply/applications/${row.id}/photo` : null,
+        hasPhoto: row.hasPhoto === true || row.hasPhoto === "t" || row.hasPhoto === 1,
+        photoSrc:
+          row.hasPhoto === true || row.hasPhoto === "t" || row.hasPhoto === 1
+            ? `/api/pharmacist-apply/applications/${row.id}/photo`
+            : null,
       })),
     });
   } catch (err) {
