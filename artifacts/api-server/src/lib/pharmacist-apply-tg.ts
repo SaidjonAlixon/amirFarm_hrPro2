@@ -123,7 +123,13 @@ export async function tgSetWebhook(botToken: string, url: string, secret?: strin
 
 export async function tgGetWebhookInfo(botToken: string) {
   const data = await tgFetchJson(`${TG_API}/bot${botToken.trim()}/getWebhookInfo`);
-  return data?.result as { url?: string } | undefined;
+  return data?.result as { url?: string; last_error_message?: string } | undefined;
+}
+
+export async function tgGetMe(botToken: string) {
+  const data = await tgFetchJson(`${TG_API}/bot${botToken.trim()}/getMe`);
+  if (!data?.ok) throw new Error(data?.description || "Bot token noto‘g‘ri");
+  return data.result as { id: number; username?: string; first_name?: string };
 }
 
 export async function tgSetMyCommands(botToken: string) {

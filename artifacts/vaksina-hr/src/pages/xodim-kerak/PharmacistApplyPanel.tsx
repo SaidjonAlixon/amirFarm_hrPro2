@@ -31,6 +31,7 @@ import {
   usePharmacistApplication,
   usePharmacistApplications,
   usePharmacistSettings,
+  useActivatePharmacistBot,
   useSavePharmacistSettings,
   useTestGeminiKey,
 } from "@/lib/pharmacist-apply-api";
@@ -114,6 +115,7 @@ export function PharmacistApplyPanel() {
   const apps = usePharmacistApplications();
   const settingsQ = usePharmacistSettings();
   const saveSettings = useSavePharmacistSettings();
+  const activateBot = useActivatePharmacistBot();
   const testGemini = useTestGeminiKey();
   const createInvite = useCreatePharmacistInvite();
   const patchStatus = usePatchPharmacistStatus();
@@ -199,18 +201,50 @@ export function PharmacistApplyPanel() {
     }
   };
 
+  const botStatus = settingsQ.data?.bot;
+  const botActive = Boolean(botStatus?.active);
+
   const onSaveSettings = async () => {
     try {
-      await saveSettings.mutateAsync({
+      const saved = await saveSettings.mutateAsync({
         botToken: botToken || undefined,
         geminiApiKey: geminiKey || undefined,
         groupChatId: groupId,
         publicBaseUrl: baseUrl,
       });
-      toast({ title: "Sozlamalar saqlandi" });
+      const active = Boolean(saved.bot?.active);
+      toast({
+        title: active ? "Bot aktiv" : "Sozlamalar saqlandi",
+        description: active
+          ? `${saved.bot?.username || "Bot"} — Start bosing`
+          : saved.bot?.message,
+      });
       setSettingsOpen(false);
     } catch (e) {
       toast({ title: "Saqlanmadi", description: (e as Error).message, variant: "destructive" });
+    }
+  };
+
+  const onActivateBot = async () => {
+    try {
+      if (botToken || groupId || baseUrl) {
+        await saveSettings.mutateAsync({
+          botToken: botToken || undefined,
+          geminiApiKey: geminiKey || undefined,
+          groupChatId: groupId,
+          publicBaseUrl: baseUrl,
+        });
+      }
+      const res = await activateBot.mutateAsync();
+      toast({
+        title: res.bot.active ? "Bot aktiv" : "Bot faollashmadi",
+        description: res.bot.username
+          ? `${res.bot.username} — Telegramda Start bosing`
+          : res.bot.message,
+        variant: res.bot.active ? undefined : "destructive",
+      });
+    } catch (e) {
+      toast({ title: "Bot faollashmadi", description: (e as Error).message, variant: "destructive" });
     }
   };
 
@@ -276,6 +310,14 @@ export function PharmacistApplyPanel() {
             <Button type="button" variant="outline" size="sm" className="h-9" onClick={() => setSettingsOpen(true)}>
               <Settings2 className="mr-1.5 h-4 w-4" />
               Telegram sozlamalari
+              <span
+                className={cn(
+                  "ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                  botActive ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900",
+                )}
+              >
+                {botActive ? "Aktiv" : "Nofaol"}
+              </span>
             </Button>
             <Button type="button" size="sm" className="h-9" onClick={onCreate} disabled={createInvite.isPending}>
               {createInvite.isPending ? (
@@ -562,15 +604,47 @@ export function PharmacistApplyPanel() {
               </Button>
             </div>
 
-            <label className="block space-y-1">
-              <span className="font-medium">Telegram bot token</span>
-              <Input
-                type="password"
-                value={botToken}
-                onChange={(e) => setBotToken(e.target.value)}
-                placeholder={settingsQ.data?.botTokenSet ? settingsQ.data.botTokenMasked : "123456:AA..."}
-              />
-            </label>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-semibold text-emerald-950 dark:text-emerald-100">Xabardor bot</p>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                    botActive ? "bg-emerald-600 text-white" : "bg-amber-200 text-amber-950",
+                  )}
+                >
+                  {botActive ? "Aktiv" : "Nofaol"}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-emerald-900/80 dark:text-emerald-200/80">
+                BotFather tokenini kiriting va saqlang. Status Aktiv bo‘lgach Telegramda botga Start bosing —
+                menyu chiqadi va Yangi link ishlaydi.
+                {botStatus?.username ? ` Hozir: ${botStatus.username}.` : ""}
+                {botStatus?.message && !botActive ? ` ${botStatus.message}` : ""}
+              </p>
+              <label className="mt-2 block space-y-1">
+                <span className="font-medium">Telegram bot token</span>
+                <Input
+                  type="password"
+                  value={botToken}
+                  onChange={(e) => setBotToken(e.target.value)}
+                  placeholder={settingsQ.data?.botTokenSet ? settingsQ.data.botTokenMasked : "123456:AA..."}
+                  autoComplete="off"
+                />
+              </label>
+              <Button
+                type="button"
+                size="sm"
+                className="mt-2"
+                disabled={activateBot.isPending || saveSettings.isPending}
+                onClick={() => void onActivateBot()}
+              >
+                {activateBot.isPending || saveSettings.isPending ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : null}
+                Botni faollashtirish
+              </Button>
+            </div>
             <label className="block space-y-1">
               <span className="font-medium">Guruh ID</span>
               <Input value={groupId} onChange={(e) => setGroupId(e.target.value)} placeholder="-100..." />
@@ -580,7 +654,7 @@ export function PharmacistApplyPanel() {
               <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://amirpharmacyhr.uz" />
             </label>
             <p className="text-[11px] text-muted-foreground">
-              Yangi 24 soatlik link: xodim botida /link (HR akkaunt bog‘langan bo‘lsin). Anketa PDF guruhga
+              Xabardor botda Start, Yangi link, Statistika va So‘nggi arizalar ishlaydi. Anketa PDF guruhga
               yuboriladi. Gemini kaliti 3×4 rasmni serverda tekshiradi.
             </p>
           </div>

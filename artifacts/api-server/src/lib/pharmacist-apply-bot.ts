@@ -5,8 +5,16 @@ import {
   createInvite,
   findHrUserByTelegramId,
   getApplySettings,
+  resolvePublicBase,
 } from "./pharmacist-apply-core";
-import { sendMessageWithToken, type ApplyBotReplyMarkup } from "./pharmacist-apply-tg";
+import {
+  sendMessageWithToken,
+  tgGetMe,
+  tgGetWebhookInfo,
+  tgSetMyCommands,
+  tgSetWebhook,
+  type ApplyBotReplyMarkup,
+} from "./pharmacist-apply-tg";
 
 export const APPLY_BOT_KEYBOARD: ApplyBotReplyMarkup = {
   keyboard: [
@@ -65,22 +73,13 @@ export async function handlePharmacistApplyBotMessage(opts: {
 
   if (!isStart && !isHelp && !isLink && !isStat && !isList) return false;
 
-  const user = await findHrUserByTelegramId(fromId);
-  if (!user) {
-    await reply(
-      token,
-      chatId,
-      "Ruxsat yo‘q. Avval platformada (Xodim botida) HR/admin akkauntingizni Telegramga bog‘lang, keyin shu yerga qayting.",
-    );
-    return true;
-  }
-
   if (isStart || isHelp) {
+    const linked = await findHrUserByTelegramId(fromId);
     await reply(
       token,
       chatId,
       [
-        "AMIR Pharmacy — farmasevt anketa boti.",
+        "AMIR Pharmacy — farmasevt anketa boti ishga tushdi.",
         "Xodim kerak bo‘limi bilan bir xil ishlaydi.",
         "",
         "🔗 Yangi link — 24 soatlik bir martalik anketa",
@@ -88,7 +87,22 @@ export async function handlePharmacistApplyBotMessage(opts: {
         "📋 So‘nggi arizalar — oxirgi nomzodlar",
         "",
         "Platforma: Xodim kerak → Farmasevt arizalar",
-      ].join("\n"),
+        linked
+          ? ""
+          : "\nLink olish uchun avval asosiy Xodim botida HR/admin akkauntingizni Telegramga bog‘lang.",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+    return true;
+  }
+
+  const user = await findHrUserByTelegramId(fromId);
+  if (!user) {
+    await reply(
+      token,
+      chatId,
+      "Ruxsat yo‘q. Avval platformada (Xodim botida) HR/admin akkauntingizni Telegramga bog‘lang, keyin shu yerga qayting.",
     );
     return true;
   }
@@ -201,4 +215,82 @@ export async function notifyStatusChanged(opts: {
 
 export function statusLabelUz(status: string) {
   return STATUS_UZ[status] || status;
+}
+
+export type ApplyBotStatus = {
+  tokenSet: boolean;
+  active: boolean;
+  username: string | null;
+  webhook: boolean;
+  message: string;
+};
+
+export async function readApplyBotStatus(): Promise<ApplyBotStatus> {
+  const s = await getApplySettings();
+  const token = s?.botToken?.trim() || "";
+  if (!token) {
+    return {
+      tokenSet: false,
+      active: false,
+      username: null,
+      webhook: false,
+      message: "Bot token kiritilmagan",
+    };
+  }
+  const mainBot = process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
+  if (mainBot && token === mainBot) {
+    return {
+      tokenSet: true,
+      active: false,
+      username: null,
+      webhook: false,
+      message: "Bu asosiy xodim boti tokeni. Xabardor bot tokenini kiriting.",
+    };
+  }
+  try {
+    const me = await tgGetMe(token);
+    const info = await tgGetWebhookInfo(token).catch(() => undefined);
+    const webhook = Boolean(info?.url);
+    return {
+      tokenSet: true,
+      active: true,
+      username: me.username ? `@${me.username}` : me.first_name || null,
+      webhook,
+      message: webhook ? "Aktiv" : "Aktiv — Start uchun bot ulanmoqda",
+    };
+  } catch (err) {
+    return {
+      tokenSet: true,
+      active: false,
+      username: null,
+      webhook: false,
+      message: err instanceof Error ? err.message : "Botga ulanib bo‘lmadi",
+    };
+  }
+}
+
+export async function activateApplyBot(): Promise<ApplyBotStatus> {
+  const s = await getApplySettings();
+  const token = s?.botToken?.trim() || "";
+  if (!token) {
+    return readApplyBotStatus();
+  }
+  const mainBot = process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
+  if (mainBot && token === mainBot) {
+    return readApplyBotStatus();
+  }
+  const me = await tgGetMe(token);
+  const base = resolvePublicBase(s?.publicBaseUrl);
+  const hook = `${base}/api/pharmacist-apply/telegram/webhook`;
+  await tgSetWebhook(token, hook, process.env.TELEGRAM_WEBHOOK_SECRET?.trim());
+  await tgSetMyCommands(token).catch(() => undefined);
+  const info = await tgGetWebhookInfo(token).catch(() => undefined);
+  const webhook = Boolean(info?.url);
+  return {
+    tokenSet: true,
+    active: true,
+    username: me.username ? `@${me.username}` : me.first_name || null,
+    webhook,
+    message: "Aktiv",
+  };
 }

@@ -35,6 +35,13 @@ export function usePharmacistSettings() {
         groupChatId: string;
         publicBaseUrl: string;
         geminiStudioUrl: string;
+        bot?: {
+          tokenSet: boolean;
+          active: boolean;
+          username: string | null;
+          webhook: boolean;
+          message: string;
+        };
       }>("/api/pharmacist-apply/settings"),
   });
 }
@@ -47,7 +54,37 @@ export function useSavePharmacistSettings() {
       groupChatId?: string;
       publicBaseUrl?: string;
       geminiApiKey?: string;
-    }) => json("/api/pharmacist-apply/settings", { method: "PUT", body: JSON.stringify(body) }),
+    }) =>
+      json<{
+        ok: boolean;
+        bot?: {
+          tokenSet: boolean;
+          active: boolean;
+          username: string | null;
+          webhook: boolean;
+          message: string;
+        };
+      }>("/api/pharmacist-apply/settings", { method: "PUT", body: JSON.stringify(body) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["pharmacist-apply-settings"] });
+    },
+  });
+}
+
+export function useActivatePharmacistBot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      json<{
+        ok: boolean;
+        bot: {
+          tokenSet: boolean;
+          active: boolean;
+          username: string | null;
+          webhook: boolean;
+          message: string;
+        };
+      }>("/api/pharmacist-apply/settings/activate-bot", { method: "POST", body: "{}" }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["pharmacist-apply-settings"] });
     },

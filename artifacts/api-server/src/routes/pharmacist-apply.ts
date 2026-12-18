@@ -10,7 +10,12 @@ import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { storeUploadBuffer, readLocalUpload, readBlobUpload } from "../lib/blob-storage";
 import { buildPharmacistApplicationPdf } from "../lib/pharmacist-apply-pdf";
 import { sendDocumentWithToken } from "../lib/pharmacist-apply-tg";
-import { handlePharmacistApplyBotMessage, notifyStatusChanged } from "../lib/pharmacist-apply-bot";
+import {
+  activateApplyBot,
+  handlePharmacistApplyBotMessage,
+  notifyStatusChanged,
+  readApplyBotStatus,
+} from "../lib/pharmacist-apply-bot";
 import { testGeminiApiKey, verifyPharmacistPhotoWithGemini } from "../lib/pharmacist-apply-gemini";
 import {
   addAppEvent,
@@ -78,6 +83,7 @@ router.get("/pharmacist-apply/settings", requireAuth, async (req: AuthRequest, r
   if (deny(req.userRole, res)) return;
   try {
     const s = await getApplySettings();
+    const bot = await readApplyBotStatus();
     res.json({
       botTokenSet: Boolean(s?.botToken),
       botTokenMasked: maskToken(s?.botToken),
@@ -86,6 +92,7 @@ router.get("/pharmacist-apply/settings", requireAuth, async (req: AuthRequest, r
       groupChatId: s?.groupChatId || "",
       publicBaseUrl: s?.publicBaseUrl || resolvePublicBase(null),
       geminiStudioUrl: "https://aistudio.google.com/apikey",
+      bot,
     });
   } catch (err) {
     console.error("GET pharmacist-apply/settings", err);
@@ -103,6 +110,20 @@ router.put("/pharmacist-apply/settings", requireAuth, async (req: AuthRequest, r
       geminiApiKey: req.body?.geminiApiKey,
       userId: req.userId,
     });
+    let bot = await readApplyBotStatus();
+    if (s?.botToken) {
+      try {
+        bot = await activateApplyBot();
+      } catch (err) {
+        bot = {
+          tokenSet: true,
+          active: false,
+          username: null,
+          webhook: false,
+          message: err instanceof Error ? err.message : "Bot faollashmadi",
+        };
+      }
+    }
     res.json({
       ok: true,
       botTokenSet: Boolean(s?.botToken),
@@ -112,10 +133,25 @@ router.put("/pharmacist-apply/settings", requireAuth, async (req: AuthRequest, r
       groupChatId: s?.groupChatId || "",
       publicBaseUrl: s?.publicBaseUrl || resolvePublicBase(null),
       geminiStudioUrl: "https://aistudio.google.com/apikey",
+      bot,
     });
   } catch (err) {
     console.error("PUT pharmacist-apply/settings", err);
     res.status(500).json({ error: "Sozlamalar saqlanmadi" });
+  }
+});
+
+router.post("/pharmacist-apply/settings/activate-bot", requireAuth, async (req: AuthRequest, res) => {
+  if (deny(req.userRole, res)) return;
+  try {
+    const bot = await activateApplyBot();
+    res.json({ ok: bot.active, bot });
+  } catch (err) {
+    console.error("POST pharmacist-apply activate-bot", err);
+    res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : "Bot faollashmadi",
+    });
   }
 });
 
