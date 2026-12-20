@@ -33,6 +33,7 @@ export function usePharmacistSettings() {
         geminiApiKeySet: boolean;
         geminiApiKeyMasked: string;
         groupChatId: string;
+        adminTgIds: string[];
         publicBaseUrl: string;
         geminiStudioUrl: string;
         bot?: {
@@ -52,6 +53,7 @@ export function useSavePharmacistSettings() {
     mutationFn: (body: {
       botToken?: string;
       groupChatId?: string;
+      adminTgIds?: string[];
       publicBaseUrl?: string;
       geminiApiKey?: string;
     }) =>

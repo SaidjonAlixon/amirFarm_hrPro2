@@ -129,6 +129,8 @@ export function PharmacistApplyPanel() {
   const [botToken, setBotToken] = useState("");
   const [geminiKey, setGeminiKey] = useState("");
   const [groupId, setGroupId] = useState("");
+  const [adminIds, setAdminIds] = useState<string[]>([]);
+  const [adminDraft, setAdminDraft] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -171,6 +173,7 @@ export function PharmacistApplyPanel() {
   React.useEffect(() => {
     if (settingsQ.data) {
       setGroupId(settingsQ.data.groupChatId || "");
+      setAdminIds(Array.isArray(settingsQ.data.adminTgIds) ? settingsQ.data.adminTgIds : []);
       setBaseUrl(settingsQ.data.publicBaseUrl || "");
       setBotToken("");
       setGeminiKey("");
@@ -210,6 +213,7 @@ export function PharmacistApplyPanel() {
         botToken: botToken || undefined,
         geminiApiKey: geminiKey || undefined,
         groupChatId: groupId,
+        adminTgIds: adminIds,
         publicBaseUrl: baseUrl,
       });
       const active = Boolean(saved.bot?.active);
@@ -225,13 +229,24 @@ export function PharmacistApplyPanel() {
     }
   };
 
+  const persistAdminIds = async (next: string[]) => {
+    setAdminIds(next);
+    try {
+      await saveSettings.mutateAsync({ adminTgIds: next });
+      toast({ title: "Admin ID saqlandi", description: next.length ? next.join(", ") : "Ro‘yxat bo‘sh" });
+    } catch (e) {
+      toast({ title: "Admin ID saqlanmadi", description: (e as Error).message, variant: "destructive" });
+    }
+  };
+
   const onActivateBot = async () => {
     try {
-      if (botToken || groupId || baseUrl) {
+      if (botToken || groupId || baseUrl || adminIds.length) {
         await saveSettings.mutateAsync({
           botToken: botToken || undefined,
           geminiApiKey: geminiKey || undefined,
           groupChatId: groupId,
+          adminTgIds: adminIds,
           publicBaseUrl: baseUrl,
         });
       }
@@ -558,7 +573,7 @@ export function PharmacistApplyPanel() {
       <PharmacistQuestionsEditor open={questionsOpen} onOpenChange={setQuestionsOpen} />
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Telegram sozlamalari</DialogTitle>
           </DialogHeader>
@@ -645,6 +660,63 @@ export function PharmacistApplyPanel() {
                 Botni faollashtirish
               </Button>
             </div>
+            <div className="rounded-xl border border-border bg-muted/30 p-3">
+              <p className="font-semibold text-foreground">Admin Telegram ID</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                ID ni qo‘shing — shu Telegram foydalanuvchisi botda Start, Yangi link, Statistika va
+                So‘nggi arizalarni ishlata oladi. ID ni bilish: @userinfobot ga yozing.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Input
+                  value={adminDraft}
+                  onChange={(e) => setAdminDraft(e.target.value)}
+                  placeholder="123456789"
+                  inputMode="numeric"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => {
+                    const ids = adminDraft
+                      .split(/[\s,;]+/)
+                      .map((x) => x.trim())
+                      .filter((x) => /^\d{5,20}$/.test(x));
+                    if (!ids.length) {
+                      toast({ title: "ID noto‘g‘ri", description: "Faqat raqamli Telegram ID kiriting", variant: "destructive" });
+                      return;
+                    }
+                    const next = Array.from(new Set([...adminIds, ...ids]));
+                    setAdminDraft("");
+                    void persistAdminIds(next);
+                  }}
+                >
+                  Qo‘shish
+                </Button>
+              </div>
+              {adminIds.length ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {adminIds.map((id) => (
+                    <span
+                      key={id}
+                      className="inline-flex items-center gap-1 rounded-full bg-background px-2 py-0.5 text-xs font-medium ring-1 ring-border"
+                    >
+                      {id}
+                      <button
+                        type="button"
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => void persistAdminIds(adminIds.filter((x) => x !== id))}
+                        aria-label={`${id} ni o‘chirish`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 text-[11px] text-muted-foreground">Hali admin ID qo‘shilmagan.</p>
+              )}
+            </div>
             <label className="block space-y-1">
               <span className="font-medium">Guruh ID</span>
               <Input value={groupId} onChange={(e) => setGroupId(e.target.value)} placeholder="-100..." />
@@ -654,8 +726,8 @@ export function PharmacistApplyPanel() {
               <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://amirpharmacyhr.uz" />
             </label>
             <p className="text-[11px] text-muted-foreground">
-              Xabardor botda Start, Yangi link, Statistika va So‘nggi arizalar ishlaydi. Anketa PDF guruhga
-              yuboriladi. Gemini kaliti 3×4 rasmni serverda tekshiradi.
+              Admin ID qo‘shilgan Telegram foydalanuvchisi botda Start, Yangi link, Statistika va So‘nggi
+              arizalarni ishlata oladi. Anketa PDF guruhga yuboriladi.
             </p>
           </div>
           <DialogFooter>

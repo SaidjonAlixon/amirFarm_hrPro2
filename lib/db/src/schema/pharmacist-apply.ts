@@ -5,6 +5,8 @@ export const pharmacistApplySettingsTable = pgTable("pharmacist_apply_settings",
   id: serial("id").primaryKey(),
   botToken: text("bot_token"),
   groupChatId: text("group_chat_id"),
+  /** Vergul bilan ajratilgan Telegram user ID — botni ishlata oladigan adminlar */
+  adminTgIds: text("admin_tg_ids"),
   publicBaseUrl: text("public_base_url"),
   /** Google AI Studio Gemini API key — 3×4 rasm/yuz tekshiruvi */
   geminiApiKey: text("gemini_api_key"),

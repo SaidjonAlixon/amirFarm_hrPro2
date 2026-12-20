@@ -2301,6 +2301,7 @@ CREATE TABLE IF NOT EXISTS pharmacist_apply_settings (
 );
 ALTER TABLE pharmacist_apply_settings ADD COLUMN IF NOT EXISTS gemini_api_key TEXT;
 ALTER TABLE pharmacist_apply_settings ADD COLUMN IF NOT EXISTS questions_json JSONB;
+ALTER TABLE pharmacist_apply_settings ADD COLUMN IF NOT EXISTS admin_tg_ids TEXT;
 
 CREATE TABLE IF NOT EXISTS pharmacist_apply_invites (
   id SERIAL PRIMARY KEY,

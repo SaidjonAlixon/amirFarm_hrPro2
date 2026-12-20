@@ -332,9 +332,39 @@ function keepSecret(incoming: unknown, existing: string | null | undefined) {
   return s;
 }
 
+export function parseAdminTgIds(raw?: string | null): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const part of String(raw || "").split(/[\s,;]+/)) {
+    const id = part.trim();
+    if (!/^\d{5,20}$/.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+export function normalizeAdminTgIds(raw: unknown): string | null {
+  if (Array.isArray(raw)) return parseAdminTgIds(raw.map(String).join(",")).join(",") || null;
+  return parseAdminTgIds(String(raw ?? "")).join(",") || null;
+}
+
+export async function isApplyBotAdmin(tgId: number | string) {
+  const s = await getApplySettings();
+  return parseAdminTgIds(s?.adminTgIds).includes(String(tgId));
+}
+
+export async function resolveApplyBotActor(tgId: number) {
+  const hr = await findHrUserByTelegramId(tgId);
+  if (hr) return { userId: hr.id as number | null, admin: true };
+  if (await isApplyBotAdmin(tgId)) return { userId: null, admin: true };
+  return null;
+}
+
 export async function upsertApplySettings(input: {
   botToken?: string | null;
   groupChatId?: string | null;
+  adminTgIds?: unknown;
   publicBaseUrl?: string | null;
   geminiApiKey?: string | null;
   userId?: number | null;
@@ -344,6 +374,8 @@ export async function upsertApplySettings(input: {
   const geminiApiKey = keepSecret(input.geminiApiKey, existing?.geminiApiKey);
   const groupChatId =
     input.groupChatId === undefined ? existing?.groupChatId ?? null : String(input.groupChatId || "").trim() || null;
+  const adminTgIds =
+    input.adminTgIds === undefined ? existing?.adminTgIds ?? null : normalizeAdminTgIds(input.adminTgIds);
   const publicBaseUrl =
     input.publicBaseUrl === undefined
       ? existing?.publicBaseUrl ?? null
@@ -355,6 +387,7 @@ export async function upsertApplySettings(input: {
       .set({
         botToken,
         groupChatId,
+        adminTgIds,
         publicBaseUrl,
         geminiApiKey,
         updatedById: input.userId ?? null,
@@ -366,6 +399,7 @@ export async function upsertApplySettings(input: {
   await db.insert(pharmacistApplySettingsTable).values({
     botToken,
     groupChatId,
+    adminTgIds,
     publicBaseUrl,
     geminiApiKey,
     updatedById: input.userId ?? null,

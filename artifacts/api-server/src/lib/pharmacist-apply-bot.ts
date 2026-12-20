@@ -3,8 +3,8 @@ import { db, pharmacistApplicationsTable } from "@workspace/db";
 import {
   analyticsSummary,
   createInvite,
-  findHrUserByTelegramId,
   getApplySettings,
+  resolveApplyBotActor,
   resolvePublicBase,
 } from "./pharmacist-apply-core";
 import {
@@ -74,7 +74,7 @@ export async function handlePharmacistApplyBotMessage(opts: {
   if (!isStart && !isHelp && !isLink && !isStat && !isList) return false;
 
   if (isStart || isHelp) {
-    const linked = await findHrUserByTelegramId(fromId);
+    const actor = await resolveApplyBotActor(fromId);
     await reply(
       token,
       chatId,
@@ -87,9 +87,9 @@ export async function handlePharmacistApplyBotMessage(opts: {
         "📋 So‘nggi arizalar — oxirgi nomzodlar",
         "",
         "Platforma: Xodim kerak → Farmasevt arizalar",
-        linked
+        actor
           ? ""
-          : "\nLink olish uchun avval asosiy Xodim botida HR/admin akkauntingizni Telegramga bog‘lang.",
+          : "\nRuxsat yo‘q. Admin Telegram ID ni Xodim kerak → Telegram sozlamalariga qo‘shing.",
       ]
         .filter(Boolean)
         .join("\n"),
@@ -97,12 +97,12 @@ export async function handlePharmacistApplyBotMessage(opts: {
     return true;
   }
 
-  const user = await findHrUserByTelegramId(fromId);
-  if (!user) {
+  const actor = await resolveApplyBotActor(fromId);
+  if (!actor) {
     await reply(
       token,
       chatId,
-      "Ruxsat yo‘q. Avval platformada (Xodim botida) HR/admin akkauntingizni Telegramga bog‘lang, keyin shu yerga qayting.",
+      "Ruxsat yo‘q. Admin Telegram ID ni Xodim kerak → Telegram sozlamalariga qo‘shing.",
     );
     return true;
   }
@@ -110,7 +110,7 @@ export async function handlePharmacistApplyBotMessage(opts: {
   if (isLink) {
     const created = await createInvite({
       source: "bot",
-      createdById: user.id,
+      createdById: actor.userId,
       createdByTgId: String(fromId),
     });
     await reply(
