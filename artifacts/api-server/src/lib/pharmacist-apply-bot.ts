@@ -1,4 +1,4 @@
-import { desc } from "drizzle-orm";
+import { desc, ne, sql } from "drizzle-orm";
 import { db, pharmacistApplicationsTable } from "@workspace/db";
 import {
   analyticsSummary,
@@ -39,19 +39,50 @@ const STATUS_UZ: Record<string, string> = {
 
 function norm(text: string) {
   return text
-    .replace(/[\u{1F300}-\u{1FAFF}]/gu, "")
-    .replace(/[''`ʻ’]/g, "'")
+    .normalize("NFKC")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, "")
+    .replace(/[''`´ʻʼ‘’‛′]/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+}
+
+function letters(text: string) {
+  return norm(text).replace(/[^a-z0-9]+/g, "");
+}
+
+function esc(value: string) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function num(value: number | null | undefined) {
+  return Number(value || 0);
+}
+
+function fmtWhen(value: Date | string | null | undefined) {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Tashkent",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
 }
 
 function cmdOf(text: string) {
   return text.trim().split(/\s+/)[0]?.split("@")[0]?.toLowerCase() || "";
 }
 
-async function reply(token: string, chatId: number, text: string) {
-  await sendMessageWithToken(token, chatId, text, { replyMarkup: APPLY_BOT_KEYBOARD });
+async function reply(token: string, chatId: number, text: string, html = false) {
+  await sendMessageWithToken(token, chatId, text, {
+    parseMode: html ? "HTML" : undefined,
+    replyMarkup: APPLY_BOT_KEYBOARD,
+  });
 }
 
 export async function handlePharmacistApplyBotMessage(opts: {
@@ -69,7 +100,8 @@ export async function handlePharmacistApplyBotMessage(opts: {
   const isHelp = cmd === "/help" || cmd === "/yordam" || n.includes("yordam");
   const isLink = cmd === "/link" || n.includes("yangi link");
   const isStat = cmd === "/stat" || n.includes("statistika");
-  const isList = cmd === "/list" || n.includes("songgi arizalar") || n.includes("so'nggi arizalar");
+  const key = letters(raw);
+  const isList = cmd === "/list" || key.includes("songgiarizalar");
 
   if (!isStart && !isHelp && !isLink && !isStat && !isList) return false;
 
@@ -129,47 +161,109 @@ export async function handlePharmacistApplyBotMessage(opts: {
     return true;
   }
 
-  if (isStat) {
-    const s = await analyticsSummary();
-    const a = s.applications;
-    const inv = s.invites;
-    await reply(
-      token,
-      chatId,
-      [
-        "📊 Statistika",
-        `Linklar: ${inv.total} · ochiq: ${inv.open}`,
-        `Yangi: ${a.submitted} · ko‘rilgan: ${a.viewed}`,
-        `Suhbat/ko‘rib chiqish: ${a.reviewing}`,
-        `Ma’qullangan: ${a.approved} · rad: ${a.rejected}`,
-      ].join("\n"),
-    );
-    return true;
-  }
-
-  if (isList) {
-    const rows = await db
-      .select({
-        applicationNo: pharmacistApplicationsTable.applicationNo,
-        fullName: pharmacistApplicationsTable.fullName,
-        phone: pharmacistApplicationsTable.phone,
-        status: pharmacistApplicationsTable.status,
-        submittedAt: pharmacistApplicationsTable.submittedAt,
-      })
-      .from(pharmacistApplicationsTable)
-      .orderBy(desc(pharmacistApplicationsTable.id))
-      .limit(12);
-    if (!rows.length) {
-      await reply(token, chatId, "Hali ariza yo‘q.");
+  try {
+    if (isStat) {
+      const s = await analyticsSummary();
+      const a = s.applications;
+      const inv = s.invites;
+      const submitted = Math.max(0, num(a.total) - num(a.draft));
+      const waiting = num(a.submitted) + num(a.viewed);
+      await reply(
+        token,
+        chatId,
+        [
+          "📊 <b>Statistika</b>",
+          `🕒 ${esc(fmtWhen(new Date()))}`,
+          "",
+          "🔗 <b>Linklar</b>",
+          `Jami yaratilgan: <b>${num(inv.total)}</b>`,
+          `Ochiq, hali ishlatilmagan: <b>${num(inv.open)}</b>`,
+          `Ishlatilgan: <b>${num(inv.used)}</b>`,
+          `Muddati o‘tgan: <b>${num(inv.expired)}</b>`,
+          `Bekor qilingan: <b>${num(inv.revoked)}</b>`,
+          "",
+          "📝 <b>Arizalar</b>",
+          `Jami: <b>${num(a.total)}</b>`,
+          `Hali to‘ldirilmoqda: <b>${num(a.draft)}</b>`,
+          `Topshirilgan: <b>${submitted}</b>`,
+          "",
+          "📌 <b>Topshirilganlar holati</b>",
+          `🆕 Yangi, hali ko‘rilmagan: <b>${num(a.submitted)}</b>`,
+          `👀 Ko‘rilgan: <b>${num(a.viewed)}</b>`,
+          `🔎 Ko‘rib chiqilmoqda: <b>${num(a.reviewingOnly)}</b>`,
+          `💬 Suhbat: <b>${num(a.interview)}</b>`,
+          `✅ Ma’qullangan: <b>${num(a.approvedOnly)}</b>`,
+          `🏢 Ishga olingan: <b>${num(a.hired)}</b>`,
+          `❌ Rad etilgan: <b>${num(a.rejected)}</b>`,
+          `↩️ Qaytarib olingan: <b>${num(a.withdrawn)}</b>`,
+          "",
+          `⏳ Hali qaror kutilmoqda: <b>${waiting}</b>`,
+          "Yangi + ko‘rilgan arizalar.",
+        ].join("\n"),
+        true,
+      );
       return true;
     }
-    const lines = rows.map((r: (typeof rows)[number], i: number) => {
-      const st = STATUS_UZ[r.status] || r.status;
-      const name = r.fullName || "—";
-      const phone = r.phone || "—";
-      return `${i + 1}. ${r.applicationNo}\n${name}\n${phone} · ${st}`;
-    });
-    await reply(token, chatId, `📋 So‘nggi arizalar\n\n${lines.join("\n\n")}`);
+
+    if (isList) {
+      const rows = await db
+        .select({
+          applicationNo: pharmacistApplicationsTable.applicationNo,
+          fullName: pharmacistApplicationsTable.fullName,
+          phone: pharmacistApplicationsTable.phone,
+          status: pharmacistApplicationsTable.status,
+          submittedAt: pharmacistApplicationsTable.submittedAt,
+        })
+        .from(pharmacistApplicationsTable)
+        .where(ne(pharmacistApplicationsTable.status, "draft"))
+        .orderBy(sql`${pharmacistApplicationsTable.submittedAt} DESC NULLS LAST`, desc(pharmacistApplicationsTable.id))
+        .limit(8);
+      const summary = await analyticsSummary();
+      if (!rows.length) {
+        await reply(
+          token,
+          chatId,
+          [
+            "📋 <b>So‘nggi arizalar</b>",
+            "",
+            "Hali topshirilgan ariza yo‘q.",
+            `Hozir to‘ldirilmoqda: <b>${num(summary.applications.draft)}</b>`,
+          ].join("\n"),
+          true,
+        );
+        return true;
+      }
+      const lines = rows.map((r: (typeof rows)[number], i: number) => {
+        const st = STATUS_UZ[r.status] || r.status;
+        const name = r.fullName?.trim() || "Ism kiritilmagan";
+        const phone = r.phone?.trim() || "Telefon yo‘q";
+        return [
+          `<b>${i + 1}. ${esc(r.applicationNo)}</b>`,
+          `👤 ${esc(name)}`,
+          `📞 ${esc(phone)}`,
+          `📌 ${esc(st)}`,
+          `🕒 ${esc(fmtWhen(r.submittedAt))}`,
+        ].join("\n");
+      });
+      await reply(
+        token,
+        chatId,
+        [
+          "📋 <b>So‘nggi arizalar</b>",
+          `Oxirgi topshirilgan ${rows.length} ta`,
+          "",
+          lines.join("\n\n"),
+          "",
+          `Hali to‘ldirilmoqda: <b>${num(summary.applications.draft)}</b>`,
+          "To‘liq ro‘yxat: Xodim kerak → Farmasevt arizalar",
+        ].join("\n"),
+        true,
+      );
+      return true;
+    }
+  } catch (err) {
+    console.error("pharmacist-apply bot command", err);
+    await reply(token, chatId, "Ma’lumot olinmadi. Birozdan keyin qayta bosing.").catch(() => undefined);
     return true;
   }
 

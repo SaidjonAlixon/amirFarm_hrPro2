@@ -617,6 +617,7 @@ export async function analyticsSummary() {
       open: sql<number>`count(*) FILTER (WHERE status = 'open')::int`,
       used: sql<number>`count(*) FILTER (WHERE status = 'used')::int`,
       expired: sql<number>`count(*) FILTER (WHERE status = 'expired')::int`,
+      revoked: sql<number>`count(*) FILTER (WHERE status = 'revoked')::int`,
     })
     .from(pharmacistApplyInvitesTable);
   const [apps] = await db
@@ -626,8 +627,13 @@ export async function analyticsSummary() {
       submitted: sql<number>`count(*) FILTER (WHERE status = 'submitted')::int`,
       viewed: sql<number>`count(*) FILTER (WHERE status = 'viewed')::int`,
       reviewing: sql<number>`count(*) FILTER (WHERE status IN ('reviewing','interview'))::int`,
+      reviewingOnly: sql<number>`count(*) FILTER (WHERE status = 'reviewing')::int`,
+      interview: sql<number>`count(*) FILTER (WHERE status = 'interview')::int`,
       approved: sql<number>`count(*) FILTER (WHERE status IN ('approved','hired'))::int`,
+      approvedOnly: sql<number>`count(*) FILTER (WHERE status = 'approved')::int`,
+      hired: sql<number>`count(*) FILTER (WHERE status = 'hired')::int`,
       rejected: sql<number>`count(*) FILTER (WHERE status = 'rejected')::int`,
+      withdrawn: sql<number>`count(*) FILTER (WHERE status = 'withdrawn')::int`,
     })
     .from(pharmacistApplicationsTable);
   return { invites: invites!, applications: apps! };
