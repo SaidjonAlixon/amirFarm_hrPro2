@@ -497,6 +497,36 @@ export async function addAppEvent(opts: {
   });
 }
 
+export function readArizaSession(header?: string | null, bodySession?: unknown) {
+  return String(header || bodySession || "").trim();
+}
+
+/** Link 1 marta ochiladi: birinchi sessiya bog‘lanadi, boshqa sessiya kira olmaydi */
+export async function bindOrCheckOpenSession(appId: number, session: string) {
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(session)) {
+    return { ok: false as const, error: "Bu link 1 marta ochiladi. Qayta ochib yoki tahrirlab bo‘lmaydi." };
+  }
+  const claimed = await db.execute(sql`
+    UPDATE pharmacist_applications
+    SET opened_at = COALESCE(opened_at, NOW()),
+        open_session = COALESCE(open_session, ${session}),
+        updated_at = NOW()
+    WHERE id = ${appId}
+      AND status = 'draft'
+      AND (open_session IS NULL OR open_session = ${session})
+    RETURNING id
+  `);
+  const rows = Array.isArray(claimed)
+    ? claimed
+    : Array.isArray((claimed as { rows?: unknown[] }).rows)
+      ? (claimed as { rows: unknown[] }).rows
+      : [];
+  if (!rows.length) {
+    return { ok: false as const, error: "Bu link allaqachon ochilgan. Qayta ochib yoki tahrirlab bo‘lmaydi." };
+  }
+  return { ok: true as const };
+}
+
 export function inviteIsUsable(invite: { status: string; expiresAt: Date }) {
   if (invite.status === "revoked") return { ok: false as const, error: "Link bekor qilingan" };
   if (invite.status === "used") return { ok: false as const, error: "Bu link allaqachon ishlatilgan" };

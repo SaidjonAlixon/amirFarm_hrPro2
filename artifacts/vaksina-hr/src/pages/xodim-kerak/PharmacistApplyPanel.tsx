@@ -198,7 +198,10 @@ export function PharmacistApplyPanel() {
       const res = await createInvite.mutateAsync();
       setLastUrl(res.url);
       await navigator.clipboard.writeText(res.url);
-      toast({ title: "Link yaratildi", description: "Buferga nusxa olindi (24 soat, 1 marta)" });
+      toast({
+        title: "Link yaratildi",
+        description: "Har bir nomzod uchun alohida: 1 marta ochiladi va 1 marta topshiriladi",
+      });
     } catch (e) {
       toast({ title: "Link yaratilmadi", description: (e as Error).message, variant: "destructive" });
     }
@@ -369,7 +372,7 @@ export function PharmacistApplyPanel() {
             <div className="min-w-0">
               <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-100">2. Yangi ariza linki</p>
               <p className="text-[12px] leading-snug text-emerald-900/80 dark:text-emerald-200/80">
-                24 soat, 1 marta. Link buferga nusxa olinadi — nomzodga yuboring.
+                Har bir qidirilayotgan odam uchun alohida link. 1 marta ochiladi, 1 marta to‘ldiriladi.
               </p>
             </div>
             <Button

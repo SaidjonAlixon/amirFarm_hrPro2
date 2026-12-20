@@ -24,6 +24,16 @@ import {
 } from "@/lib/pharmacist-apply-api";
 import { PhotoCapture } from "./PhotoCapture";
 
+function arizaSession(token: string) {
+  const key = `ariza-session:${token}`;
+  let session = sessionStorage.getItem(key) || "";
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(session)) {
+    session = crypto.randomUUID().replace(/-/g, "");
+    sessionStorage.setItem(key, session);
+  }
+  return session;
+}
+
 function Field({
   label,
   required,
@@ -66,7 +76,7 @@ export default function ArizaPublicPage() {
     if (!token) return;
     void (async () => {
       try {
-        const data = await publicGetAriza(token);
+        const data = await publicGetAriza(token, arizaSession(token));
         if (data.closed) {
           setClosed(true);
           setAppNo(String(data.applicationNo || ""));
@@ -120,7 +130,7 @@ export default function ArizaPublicPage() {
     setSaving(true);
     setBanner(null);
     try {
-      await publicSaveDraft(token, anketa, nextStep);
+      await publicSaveDraft(token, anketa, nextStep, arizaSession(token));
       setBanner("Saqlandi");
     } catch (e) {
       setBanner((e as Error).message);
@@ -152,7 +162,7 @@ export default function ArizaPublicPage() {
     setSaving(true);
     setBanner(null);
     try {
-      await publicUploadPhoto(token, dataUrl, true);
+      await publicUploadPhoto(token, dataUrl, true, arizaSession(token));
       setBanner("Rasm saqlandi ✓");
     } catch (e) {
       setFaceOk(false);
@@ -167,15 +177,19 @@ export default function ArizaPublicPage() {
     setBanner(null);
     try {
       if (photo && photo !== "saved" && faceOk) {
-        await publicUploadPhoto(token, photo, true);
+        await publicUploadPhoto(token, photo, true, arizaSession(token));
       }
-      const res = await publicSubmitAriza(token, {
-        ...anketa,
-        consent: {
-          ...anketa.consent,
-          dataProcessing: anketa.consent.dataProcessing || anketa.personal.consentPersonal,
+      const res = await publicSubmitAriza(
+        token,
+        {
+          ...anketa,
+          consent: {
+            ...anketa.consent,
+            dataProcessing: anketa.consent.dataProcessing || anketa.personal.consentPersonal,
+          },
         },
-      });
+        arizaSession(token),
+      );
       setDone(res.applicationNo || appNo);
       setClosed(true);
     } catch (e) {

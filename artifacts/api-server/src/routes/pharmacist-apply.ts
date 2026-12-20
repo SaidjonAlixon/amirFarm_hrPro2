@@ -23,9 +23,11 @@ import {
   canManagePharmacistApply,
   createInvite,
   expireOpenInvites,
+  bindOrCheckOpenSession,
   findInviteByRawToken,
   getApplicationByInviteId,
   getApplySettings,
+  readArizaSession,
   getQuestionsConfig,
   inviteIsUsable,
   parseAdminTgIds,
@@ -598,17 +600,11 @@ router.get("/public/ariza/:token", async (req, res) => {
       res.status(404).json({ error: "Ariza topilmadi" });
       return;
     }
-    if (app.status === "draft" && usable.ok && !app.openedAt) {
-      await db
-        .update(pharmacistApplicationsTable)
-        .set({ openedAt: new Date(), updatedAt: new Date() })
-        .where(eq(pharmacistApplicationsTable.id, app.id));
-    }
     if (app.status !== "draft") {
       res.json({
         ok: false,
         closed: true,
-        error: "Anketa allaqachon topshirilgan",
+        error: "Anketa allaqachon topshirilgan. Qayta ochib yoki tahrirlab bo‘lmaydi.",
         applicationNo: app.applicationNo,
         status: app.status,
       });
@@ -616,6 +612,12 @@ router.get("/public/ariza/:token", async (req, res) => {
     }
     if (!usable.ok) {
       res.status(410).json({ error: usable.error, expired: true });
+      return;
+    }
+    const session = readArizaSession(req.header("x-ariza-session"), req.query?.session);
+    const bound = await bindOrCheckOpenSession(app.id, session);
+    if (!bound.ok) {
+      res.status(410).json({ error: bound.error, closed: true, expired: true });
       return;
     }
     const questions = await getQuestionsConfig();
@@ -650,6 +652,14 @@ router.put("/public/ariza/:token/draft", async (req, res) => {
     const app = await getApplicationByInviteId(invite.id);
     if (!app || app.status !== "draft") {
       res.status(400).json({ error: "Anketani tahrirlab bo‘lmaydi" });
+      return;
+    }
+    const draftSession = await bindOrCheckOpenSession(
+      app.id,
+      readArizaSession(req.header("x-ariza-session"), req.body?.session),
+    );
+    if (!draftSession.ok) {
+      res.status(410).json({ error: draftSession.error });
       return;
     }
     const anketa = (req.body?.anketa && typeof req.body.anketa === "object" ? req.body.anketa : app.anketa) as Record<
@@ -690,6 +700,14 @@ router.post("/public/ariza/:token/photo", async (req, res) => {
     const app = await getApplicationByInviteId(invite.id);
     if (!app || app.status !== "draft") {
       res.status(400).json({ error: "Rasm yuklab bo‘lmaydi" });
+      return;
+    }
+    const photoSession = await bindOrCheckOpenSession(
+      app.id,
+      readArizaSession(req.header("x-ariza-session"), req.body?.session),
+    );
+    if (!photoSession.ok) {
+      res.status(410).json({ error: photoSession.error });
       return;
     }
     const dataUrl = String(req.body?.dataUrl || "");
@@ -781,6 +799,14 @@ router.post("/public/ariza/:token/submit", async (req, res) => {
     const app = await getApplicationByInviteId(invite.id);
     if (!app || app.status !== "draft") {
       res.status(400).json({ error: "Anketa allaqachon topshirilgan" });
+      return;
+    }
+    const submitSession = await bindOrCheckOpenSession(
+      app.id,
+      readArizaSession(req.header("x-ariza-session"), req.body?.session),
+    );
+    if (!submitSession.ok) {
+      res.status(410).json({ error: submitSession.error });
       return;
     }
 

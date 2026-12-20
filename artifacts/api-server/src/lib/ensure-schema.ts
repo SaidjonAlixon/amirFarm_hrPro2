@@ -2346,6 +2346,7 @@ CREATE TABLE IF NOT EXISTS pharmacist_applications (
 CREATE INDEX IF NOT EXISTS pharmacist_applications_status_idx ON pharmacist_applications (status);
 CREATE INDEX IF NOT EXISTS pharmacist_applications_invite_idx ON pharmacist_applications (invite_id);
 CREATE INDEX IF NOT EXISTS pharmacist_applications_phone_idx ON pharmacist_applications (phone);
+ALTER TABLE pharmacist_applications ADD COLUMN IF NOT EXISTS open_session TEXT;
 
 CREATE TABLE IF NOT EXISTS pharmacist_application_events (
   id SERIAL PRIMARY KEY,

@@ -117,11 +117,13 @@ export async function handlePharmacistApplyBotMessage(opts: {
       token,
       chatId,
       [
-        "Yangi link (24 soat, 1 marta):",
+        "Yangi link — har bir nomzod uchun alohida:",
         created.url,
         `Ariza: ${created.application.applicationNo}`,
         "",
-        "Shu linkni nomzodga yuboring.",
+        "1 kishi, 1 marta ochiladi, 1 marta to‘ldirib yuboriladi.",
+        "Ochilgandan keyin qayta ochib yoki tahrirlab bo‘lmaydi.",
+        "Shu linkni faqat bitta nomzodga yuboring.",
       ].join("\n"),
     );
     return true;

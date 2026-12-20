@@ -68,6 +68,8 @@ export const pharmacistApplicationsTable = pgTable(
     pdfUrl: text("pdf_url"),
     currentStep: integer("current_step").notNull().default(1),
     openedAt: timestamp("opened_at", { withTimezone: true }),
+    /** Birinchi ochilishdagi brauzer sessiyasi — boshqa joydan qayta ochilmasin */
+    openSession: text("open_session"),
     submittedAt: timestamp("submitted_at", { withTimezone: true }),
     viewedAt: timestamp("viewed_at", { withTimezone: true }),
     viewedById: integer("viewed_by_id"),

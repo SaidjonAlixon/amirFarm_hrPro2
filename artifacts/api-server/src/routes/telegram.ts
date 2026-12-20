@@ -282,7 +282,7 @@ async function handlePharmacistLinkCommand(chatId: number, fromId: number) {
       chatId,
       [
         `<b>Yangi farmasevt anketa linki</b>`,
-        `24 soat, 1 marta.`,
+        `Har bir nomzod uchun alohida. 1 marta ochiladi, 1 marta to‘ldiriladi.`,
         ``,
         created.url,
         ``,

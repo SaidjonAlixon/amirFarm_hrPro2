@@ -225,28 +225,36 @@ export function useSavePharmacistQuestions() {
   });
 }
 
-/** Public (no credentials required for cookie, still send for CORS) */
-export async function publicGetAriza(token: string) {
-  return json<Record<string, unknown>>(`/api/public/ariza/${encodeURIComponent(token)}`);
+function arizaSessionHeaders(session: string) {
+  return { "x-ariza-session": session };
 }
 
-export async function publicSaveDraft(token: string, anketa: unknown, currentStep: number) {
+/** Public (no credentials required for cookie, still send for CORS) */
+export async function publicGetAriza(token: string, session: string) {
+  return json<Record<string, unknown>>(`/api/public/ariza/${encodeURIComponent(token)}`, {
+    headers: arizaSessionHeaders(session),
+  });
+}
+
+export async function publicSaveDraft(token: string, anketa: unknown, currentStep: number, session: string) {
   return json(`/api/public/ariza/${encodeURIComponent(token)}/draft`, {
     method: "PUT",
-    body: JSON.stringify({ anketa, currentStep }),
+    headers: arizaSessionHeaders(session),
+    body: JSON.stringify({ anketa, currentStep, session }),
   });
 }
 
-export async function publicUploadPhoto(token: string, dataUrl: string, faceOk: boolean) {
+export async function publicUploadPhoto(token: string, dataUrl: string, faceOk: boolean, session: string) {
   return json(`/api/public/ariza/${encodeURIComponent(token)}/photo`, {
     method: "POST",
-    body: JSON.stringify({ dataUrl, faceOk }),
+    headers: arizaSessionHeaders(session),
+    body: JSON.stringify({ dataUrl, faceOk, session }),
   });
 }
 
-export async function publicSubmitAriza(token: string, anketa: unknown) {
+export async function publicSubmitAriza(token: string, anketa: unknown, session: string) {
   return json<{ ok: boolean; applicationNo: string; message: string; tgOk?: boolean }>(
     `/api/public/ariza/${encodeURIComponent(token)}/submit`,
-    { method: "POST", body: JSON.stringify({ anketa }) },
+    { method: "POST", headers: arizaSessionHeaders(session), body: JSON.stringify({ anketa, session }) },
   );
 }
