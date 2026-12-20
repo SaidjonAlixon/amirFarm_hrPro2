@@ -38,9 +38,19 @@ import {
 import { PharmacistObyektivkaView } from "./PharmacistObyektivkaView";
 import { PharmacistQuestionsEditor } from "./PharmacistQuestionsEditor";
 
-function ListPhoto({ src, hasPhoto }: { src?: string | null; hasPhoto?: boolean }) {
+function ListPhoto({
+  src,
+  hasPhoto,
+  name,
+}: {
+  src?: string | null;
+  hasPhoto?: boolean;
+  name?: string;
+}) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const label = name?.trim() || "Nomzod";
 
   useEffect(() => {
     if (!src) {
@@ -75,16 +85,50 @@ function ListPhoto({ src, hasPhoto }: { src?: string | null; hasPhoto?: boolean 
     };
   }, [src]);
 
+  const ready = Boolean(blobUrl && !failed);
+
   return (
-    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-slate-300 bg-slate-100 shadow-sm">
-      {blobUrl && !failed ? (
-        <img src={blobUrl} alt="" className="h-full w-full object-cover object-top" />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center text-[10px] text-slate-400">
-          {hasPhoto && !failed ? "…" : "—"}
-        </div>
-      )}
-    </div>
+    <>
+      <button
+        type="button"
+        disabled={!ready}
+        aria-label={`${label} rasmini kattalashtirish`}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (ready) setOpen(true);
+        }}
+        className={cn(
+          "h-10 w-10 shrink-0 overflow-hidden rounded-full border border-slate-300 bg-slate-100 shadow-sm",
+          ready && "cursor-zoom-in transition hover:ring-2 hover:ring-primary/30",
+        )}
+      >
+        {ready ? (
+          <img src={blobUrl!} alt="" className="h-full w-full object-cover object-top" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-[10px] text-slate-400">
+            {hasPhoto && !failed ? "…" : "—"}
+          </div>
+        )}
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-sm gap-0 overflow-hidden border-0 p-0 sm:max-w-md">
+          <DialogHeader className="sr-only">
+            <DialogTitle>{label}</DialogTitle>
+          </DialogHeader>
+          {blobUrl ? (
+            <img
+              src={blobUrl}
+              alt={label}
+              className="mx-auto max-h-[75vh] w-full bg-slate-950 object-contain"
+            />
+          ) : null}
+          <div className="border-t bg-card px-4 py-3 text-center">
+            <p className="font-semibold text-foreground">{label}</p>
+            <p className="text-sm text-muted-foreground">3×4 rasm</p>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -501,6 +545,7 @@ export function PharmacistApplyPanel() {
                         <ListPhoto
                           src={row.hasPhoto ? String(row.photoSrc || `/api/pharmacist-apply/applications/${row.id}/photo`) : null}
                           hasPhoto={Boolean(row.hasPhoto)}
+                          name={String(row.fullName || "")}
                         />
                         <span className="line-clamp-2">{String(row.fullName || "—")}</span>
                       </div>

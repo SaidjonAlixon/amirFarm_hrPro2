@@ -1,4 +1,10 @@
 import React, { useEffect, useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 function clean(v: unknown): string {
   return String(v ?? "")
@@ -42,6 +48,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function PhotoBox({ src, hasPhoto }: { src?: string | null; hasPhoto?: boolean }) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (!src) {
@@ -75,19 +82,39 @@ function PhotoBox({ src, hasPhoto }: { src?: string | null; hasPhoto?: boolean }
     };
   }, [src]);
 
+  const ready = Boolean(blobUrl && !failed);
+
   return (
-    <div className="flex w-[118px] shrink-0 flex-col overflow-hidden rounded border border-slate-300 bg-white shadow-sm">
-      <div className="relative mx-auto mt-1 h-[128px] w-[99px] overflow-hidden rounded-sm border border-[#0b3a5c]/70 bg-slate-100">
-        {blobUrl && !failed ? (
-          <img src={blobUrl} alt="3×4 foto" className="h-full w-full object-cover object-top" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center px-2 text-center text-[11px] text-slate-400">
-            {hasPhoto && !failed ? "…" : "3×4 yo‘q"}
-          </div>
-        )}
-      </div>
-      <p className="py-1 text-center text-[10px] text-slate-500">3×4 foto</p>
-    </div>
+    <>
+      <button
+        type="button"
+        disabled={!ready}
+        aria-label="3×4 rasmni kattalashtirish"
+        onClick={() => ready && setOpen(true)}
+        className="flex w-[118px] shrink-0 flex-col overflow-hidden rounded border border-slate-300 bg-white text-left shadow-sm disabled:cursor-default"
+      >
+        <div className="relative mx-auto mt-1 h-[128px] w-[99px] overflow-hidden rounded-sm border border-[#0b3a5c]/70 bg-slate-100">
+          {ready ? (
+            <img src={blobUrl!} alt="3×4 foto" className="h-full w-full cursor-zoom-in object-cover object-top" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center px-2 text-center text-[11px] text-slate-400">
+              {hasPhoto && !failed ? "…" : "3×4 yo‘q"}
+            </div>
+          )}
+        </div>
+        <p className="py-1 text-center text-[10px] text-slate-500">3×4 foto</p>
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-sm gap-0 overflow-hidden border-0 p-0 sm:max-w-md">
+          <DialogHeader className="sr-only">
+            <DialogTitle>3×4 rasm</DialogTitle>
+          </DialogHeader>
+          {blobUrl ? (
+            <img src={blobUrl} alt="3×4 foto" className="mx-auto max-h-[75vh] w-full bg-slate-950 object-contain" />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
