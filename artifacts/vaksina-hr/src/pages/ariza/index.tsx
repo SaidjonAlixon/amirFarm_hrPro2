@@ -34,6 +34,28 @@ function arizaSession(token: string) {
   return session;
 }
 
+function useCountdown(expiresAt: string, clockOffsetMs: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!expiresAt) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [expiresAt]);
+  if (!expiresAt) return null;
+  const end = new Date(expiresAt).getTime();
+  if (Number.isNaN(end)) return null;
+  return Math.max(0, end - (now + clockOffsetMs));
+}
+
+function fmtLeft(ms: number) {
+  const total = Math.floor(ms / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+
 function Field({
   label,
   required,
@@ -62,6 +84,7 @@ export default function ArizaPublicPage() {
   const [closed, setClosed] = useState(false);
   const [appNo, setAppNo] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [step, setStep] = useState(1);
   const [anketa, setAnketa] = useState<AnketaState>(emptyAnketa());
   const [photo, setPhoto] = useState<string | null>(null);
@@ -85,6 +108,8 @@ export default function ArizaPublicPage() {
         }
         setAppNo(String(data.applicationNo || ""));
         setExpiresAt(String(data.expiresAt || ""));
+        const serverNow = new Date(String(data.serverNow || "")).getTime();
+        setClockOffsetMs(Number.isNaN(serverNow) ? 0 : serverNow - Date.now());
         setStep(Number(data.currentStep) || 1);
         if (data.anketa && typeof data.anketa === "object") {
           setAnketa({ ...emptyAnketa(), ...(data.anketa as AnketaState) });
@@ -113,6 +138,8 @@ export default function ArizaPublicPage() {
     })();
   }, [token]);
 
+  const leftMs = useCountdown(expiresAt, clockOffsetMs);
+  const timeUp = leftMs === 0;
   const progress = useMemo(() => Math.round((step / 9) * 100), [step]);
   const labels = useMemo(() => fieldLabelMap(questions.stages), [questions.stages]);
   const fl = (key: string, fallback: string, stage?: string) =>
@@ -236,6 +263,20 @@ export default function ArizaPublicPage() {
     );
   }
 
+  if (timeUp) {
+    return (
+      <div className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-3 px-4 text-center">
+        <h1 className="text-xl font-bold text-rose-700">Link muddati tugadi</h1>
+        <p className="text-sm text-slate-600">
+          24 soatlik vaqt tugadi. Anketani yuborish uchun HR dan yangi link so‘rang.
+        </p>
+        {appNo ? <p className="text-xs text-slate-500">Ariza: {appNo}</p> : null}
+      </div>
+    );
+  }
+
+  const urgent = leftMs != null && leftMs < 60 * 60 * 1000;
+
   const p = anketa.personal;
   const c = anketa.conditions;
 
@@ -244,9 +285,26 @@ export default function ArizaPublicPage() {
       <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0b3a5c] text-white shadow">
         <div className="mx-auto max-w-2xl px-4 py-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-white/60">AMIR Pharmacy</p>
-          <h1 className="text-lg font-semibold">Farmasevt ishga qabul anketasi</h1>
-          <p className="text-[11px] text-white/70">
-            {appNo} · muddat: {expiresAt ? new Date(expiresAt).toLocaleString("uz-UZ") : "24 soat"}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold">Farmasevt ishga qabul anketasi</h1>
+              <p className="text-[11px] text-white/70">Ariza: {appNo}</p>
+            </div>
+            {leftMs != null ? (
+              <div
+                className={cn(
+                  "shrink-0 rounded-xl px-3 py-1.5 text-right ring-1",
+                  urgent ? "bg-rose-500/25 ring-rose-300/60" : "bg-white/10 ring-white/20",
+                )}
+              >
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-white/70">Qolgan vaqt</p>
+                <p className="font-mono text-lg font-bold tabular-nums leading-tight">{fmtLeft(leftMs)}</p>
+              </div>
+            ) : null}
+          </div>
+          <p className="mt-1 text-[11px] text-white/70">
+            Kiritganlaringiz saqlanadi — linkdan chiqib, qayta kirib davom ettirishingiz mumkin. Oxirida
+            «Yuborish» bosilgach anketa yopiladi.
           </p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
             <div className="h-full rounded-full bg-emerald-400 transition-all" style={{ width: `${progress}%` }} />

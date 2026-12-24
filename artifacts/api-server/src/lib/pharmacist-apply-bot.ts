@@ -3,6 +3,7 @@ import { db, pharmacistApplicationsTable } from "@workspace/db";
 import {
   analyticsSummary,
   createInvite,
+  formatInviteMessageHtml,
   getApplySettings,
   resolveApplyBotActor,
   resolvePublicBase,
@@ -114,7 +115,7 @@ export async function handlePharmacistApplyBotMessage(opts: {
         "AMIR Pharmacy — farmasevt anketa boti ishga tushdi.",
         "Xodim kerak bo‘limi bilan bir xil ishlaydi.",
         "",
-        "🔗 Yangi link — 24 soatlik bir martalik anketa",
+        "🔗 Yangi link — 24 soatlik anketa (topshirilguncha istalgancha ochiladi, 1 marta yuboriladi)",
         "📊 Statistika — arizalar soni",
         "📋 So‘nggi arizalar — oxirgi nomzodlar",
         "",
@@ -145,19 +146,7 @@ export async function handlePharmacistApplyBotMessage(opts: {
       createdById: actor.userId,
       createdByTgId: String(fromId),
     });
-    await reply(
-      token,
-      chatId,
-      [
-        "Yangi link — har bir nomzod uchun alohida:",
-        created.url,
-        `Ariza: ${created.application.applicationNo}`,
-        "",
-        "1 kishi, 1 marta ochiladi, 1 marta to‘ldirib yuboriladi.",
-        "Ochilgandan keyin qayta ochib yoki tahrirlab bo‘lmaydi.",
-        "Shu linkni faqat bitta nomzodga yuboring.",
-      ].join("\n"),
-    );
+    await reply(token, chatId, formatInviteMessageHtml(created), true);
     return true;
   }
 

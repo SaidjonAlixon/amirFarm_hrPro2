@@ -462,6 +462,41 @@ export async function createInvite(opts: {
   };
 }
 
+/** Telegram HTML: yangi anketa linki haqida xabar */
+export function formatInviteMessageHtml(created: {
+  url: string;
+  expiresAt: Date;
+  application: { applicationNo: string };
+}) {
+  const until = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Tashkent",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(created.expiresAt);
+  return [
+    "✅ <b>Yangi anketa linki tayyor</b>",
+    "",
+    `🔢 Ariza: <code>${created.application.applicationNo}</code>`,
+    `⏳ Amal qiladi: <b>24 soat</b> (${until} gacha)`,
+    "",
+    "🔗 <b>Link</b> (bosib nusxa oling):",
+    `<code>${created.url}</code>`,
+    "",
+    "📌 <b>Qanday ishlaydi</b>",
+    "• Faqat <b>1 nomzodga</b> yuboring",
+    "• Topshirguncha linkka <b>istalgancha</b> kirib-chiqish mumkin, kiritilganlar saqlanadi",
+    "• Oxirigacha to‘ldirib <b>yuborgach</b> — link yopiladi, qayta to‘ldirib bo‘lmaydi",
+    "• Sahifada qolgan vaqt orqaga sanab turadi",
+    "• 24 soat tugasa link ishlamaydi — yangisini yarating",
+    "",
+    "📄 Topshirilgan anketa PDF holida guruhga keladi.",
+  ].join("\n");
+}
+
 export async function findInviteByRawToken(raw: string) {
   const hash = hashInviteToken(raw);
   const rows = await db
@@ -501,19 +536,14 @@ export function readArizaSession(header?: string | null, bodySession?: unknown) 
   return String(header || bodySession || "").trim();
 }
 
-/** Link 1 marta ochiladi: birinchi sessiya bog‘lanadi, boshqa sessiya kira olmaydi */
-export async function bindOrCheckOpenSession(appId: number, session: string) {
-  if (!/^[A-Za-z0-9_-]{16,80}$/.test(session)) {
-    return { ok: false as const, error: "Bu link 1 marta ochiladi. Qayta ochib yoki tahrirlab bo‘lmaydi." };
-  }
+/** Topshirilguncha link istalgancha ochiladi; topshirilgach (status ≠ draft) yopiladi */
+export async function bindOrCheckOpenSession(appId: number, _session?: string) {
   const claimed = await db.execute(sql`
     UPDATE pharmacist_applications
     SET opened_at = COALESCE(opened_at, NOW()),
-        open_session = COALESCE(open_session, ${session}),
         updated_at = NOW()
     WHERE id = ${appId}
       AND status = 'draft'
-      AND (open_session IS NULL OR open_session = ${session})
     RETURNING id
   `);
   const rows = Array.isArray(claimed)
@@ -522,15 +552,15 @@ export async function bindOrCheckOpenSession(appId: number, session: string) {
       ? (claimed as { rows: unknown[] }).rows
       : [];
   if (!rows.length) {
-    return { ok: false as const, error: "Bu link allaqachon ochilgan. Qayta ochib yoki tahrirlab bo‘lmaydi." };
+    return { ok: false as const, error: "Anketa allaqachon topshirilgan. Qayta to‘ldirib bo‘lmaydi." };
   }
   return { ok: true as const };
 }
 
 export function inviteIsUsable(invite: { status: string; expiresAt: Date }) {
   if (invite.status === "revoked") return { ok: false as const, error: "Link bekor qilingan" };
-  if (invite.status === "used") return { ok: false as const, error: "Bu link allaqachon ishlatilgan" };
-  if (invite.expiresAt.getTime() < Date.now()) return { ok: false as const, error: "Link muddati tugagan (24 soat)" };
+  if (invite.status === "used") return { ok: false as const, error: "Anketa allaqachon topshirilgan. Qayta to‘ldirib bo‘lmaydi." };
+  if (invite.expiresAt.getTime() < Date.now()) return { ok: false as const, error: "Link muddati tugagan (24 soat). HR dan yangi link so‘rang." };
   if (invite.status !== "open") return { ok: false as const, error: "Link ochiq emas" };
   return { ok: true as const };
 }

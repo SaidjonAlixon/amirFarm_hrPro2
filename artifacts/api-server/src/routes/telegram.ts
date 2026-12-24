@@ -41,6 +41,7 @@ import {
 import {
   canManagePharmacistApply,
   createInvite,
+  formatInviteMessageHtml,
 } from "../lib/pharmacist-apply-core";
 
 const router: IRouter = Router();
@@ -278,18 +279,7 @@ async function handlePharmacistLinkCommand(chatId: number, fromId: number) {
       createdById: linked.id,
       createdByTgId: String(fromId),
     });
-    await sendMessage(
-      chatId,
-      [
-        `<b>Yangi farmasevt anketa linki</b>`,
-        `Har bir nomzod uchun alohida. 1 marta ochiladi, 1 marta to‘ldiriladi.`,
-        ``,
-        created.url,
-        ``,
-        `Ariza: <code>${created.application.applicationNo}</code>`,
-      ].join("\n"),
-      { disable_web_page_preview: true },
-    );
+    await sendMessage(chatId, formatInviteMessageHtml(created), { disable_web_page_preview: true });
   } catch (err) {
     console.error("telegram /link:", err);
     await sendMessage(chatId, "Link yaratilmadi. Keyinroq qayta urinib ko‘ring.");

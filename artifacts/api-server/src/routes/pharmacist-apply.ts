@@ -629,6 +629,7 @@ router.get("/public/ariza/:token", async (req, res) => {
       faceOk: app.faceOk,
       hasPhoto: Boolean(app.photoData),
       expiresAt: invite.expiresAt.toISOString(),
+      serverNow: new Date().toISOString(),
       questions,
     });
   } catch (err) {

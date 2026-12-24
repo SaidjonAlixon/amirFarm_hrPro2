@@ -168,6 +168,7 @@ export function PharmacistApplyPanel() {
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
   const [lastUrl, setLastUrl] = useState<string | null>(null);
+  const [lastInvite, setLastInvite] = useState<{ applicationNo: string; expiresAt: string } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [questionsOpen, setQuestionsOpen] = useState(false);
   const [botToken, setBotToken] = useState("");
@@ -241,10 +242,11 @@ export function PharmacistApplyPanel() {
     try {
       const res = await createInvite.mutateAsync();
       setLastUrl(res.url);
-      await navigator.clipboard.writeText(res.url);
+      setLastInvite({ applicationNo: res.applicationNo, expiresAt: res.expiresAt });
+      await navigator.clipboard.writeText(res.url).catch(() => undefined);
       toast({
-        title: "Link yaratildi",
-        description: "Har bir nomzod uchun alohida: 1 marta ochiladi va 1 marta topshiriladi",
+        title: "Link yaratildi va nusxalandi",
+        description: "Faqat 1 nomzodga yuboring. 24 soat ichida, topshirguncha istalgancha ochiladi.",
       });
     } catch (e) {
       toast({ title: "Link yaratilmadi", description: (e as Error).message, variant: "destructive" });
@@ -355,7 +357,7 @@ export function PharmacistApplyPanel() {
               Farmasevt arizalar
             </h2>
             <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-              Nomzodga 24 soatlik bir martalik link bering → anketa to‘ldiriladi → obyektivka PDF
+              Nomzodga 24 soatlik shaxsiy link bering → anketa to‘ldiriladi → obyektivka PDF
               Telegram guruhga boradi. Shu yerda ochib ko‘ring, status qo‘ying yoki savollarni tahrirlang.
             </p>
           </div>
@@ -416,7 +418,7 @@ export function PharmacistApplyPanel() {
             <div className="min-w-0">
               <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-100">2. Yangi ariza linki</p>
               <p className="text-[12px] leading-snug text-emerald-900/80 dark:text-emerald-200/80">
-                Har bir qidirilayotgan odam uchun alohida link. 1 marta ochiladi, 1 marta to‘ldiriladi.
+                Har bir nomzodga alohida link. Topshirguncha istalgancha ochiladi, 1 marta yuboriladi.
               </p>
             </div>
             <Button
@@ -437,23 +439,51 @@ export function PharmacistApplyPanel() {
         </div>
 
         {lastUrl ? (
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-300/60 bg-white px-3 py-2.5 text-sm dark:bg-background">
-            <Check className="h-4 w-4 shrink-0 text-emerald-700" />
-            <span className="text-xs font-semibold text-emerald-800">Tayyor link:</span>
-            <code className="min-w-0 flex-1 truncate text-xs">{lastUrl}</code>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-8"
-              onClick={() => {
-                void navigator.clipboard.writeText(lastUrl);
-                toast({ title: "Nusxa olindi" });
-              }}
-            >
-              <Copy className="mr-1 h-3.5 w-3.5" />
-              Nusxa
-            </Button>
+          <div className="mt-3 rounded-xl border border-emerald-300/70 bg-emerald-50/60 p-3.5 text-sm dark:border-emerald-900 dark:bg-emerald-950/20">
+            <div className="flex flex-wrap items-center gap-2">
+              <Check className="h-4 w-4 shrink-0 text-emerald-700" />
+              <span className="font-semibold text-emerald-900 dark:text-emerald-100">Yangi link tayyor</span>
+              {lastInvite?.applicationNo ? (
+                <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] text-emerald-900 ring-1 ring-emerald-200">
+                  {lastInvite.applicationNo}
+                </span>
+              ) : null}
+              {lastInvite?.expiresAt ? (
+                <span className="text-[12px] text-emerald-900/80 dark:text-emerald-200/80">
+                  {new Date(lastInvite.expiresAt).toLocaleString("uz-UZ", {
+                    timeZone: "Asia/Tashkent",
+                    day: "2-digit",
+                    month: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}{" "}
+                  gacha amal qiladi
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-lg bg-white px-2.5 py-2 text-xs ring-1 ring-emerald-200 dark:bg-background">
+                {lastUrl}
+              </code>
+              <Button
+                type="button"
+                size="sm"
+                className="h-9 bg-emerald-700 text-white hover:bg-emerald-800"
+                onClick={() => {
+                  void navigator.clipboard.writeText(lastUrl);
+                  toast({ title: "Nusxa olindi" });
+                }}
+              >
+                <Copy className="mr-1 h-3.5 w-3.5" />
+                Nusxa olish
+              </Button>
+            </div>
+            <ul className="mt-2.5 grid gap-1 text-[12px] leading-snug text-emerald-950/80 dark:text-emerald-100/80 sm:grid-cols-2">
+              <li>• Faqat <b>1 nomzodga</b> yuboring</li>
+              <li>• Topshirguncha <b>istalgancha</b> kirib-chiqish mumkin</li>
+              <li>• Yuborilgach link yopiladi, qayta to‘ldirib bo‘lmaydi</li>
+              <li>• 24 soat tugasa ishlamaydi, sahifada timer bor</li>
+            </ul>
           </div>
         ) : null}
       </div>
