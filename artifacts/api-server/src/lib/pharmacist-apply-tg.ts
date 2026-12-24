@@ -37,7 +37,8 @@ export type ApplyBotReplyMarkup =
       resize_keyboard?: boolean;
       is_persistent?: boolean;
     }
-  | { remove_keyboard: true };
+  | { remove_keyboard: true }
+  | { inline_keyboard: Array<Array<{ text: string; url: string }>> };
 
 async function tgFetchJson(url: string, init?: RequestInit, tries = 4): Promise<any> {
   let last: unknown;

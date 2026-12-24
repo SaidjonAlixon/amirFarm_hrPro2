@@ -5,6 +5,7 @@ import {
   createInvite,
   formatInviteMessageHtml,
   getApplySettings,
+  inviteOpenButton,
   resolveApplyBotActor,
   resolvePublicBase,
 } from "./pharmacist-apply-core";
@@ -146,7 +147,10 @@ export async function handlePharmacistApplyBotMessage(opts: {
       createdById: actor.userId,
       createdByTgId: String(fromId),
     });
-    await reply(token, chatId, formatInviteMessageHtml(created), true);
+    await sendMessageWithToken(token, chatId, formatInviteMessageHtml(created), {
+      parseMode: "HTML",
+      replyMarkup: inviteOpenButton(created.url),
+    });
     return true;
   }
 

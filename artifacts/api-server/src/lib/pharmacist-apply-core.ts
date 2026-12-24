@@ -462,6 +462,10 @@ export async function createInvite(opts: {
   };
 }
 
+export function inviteOpenButton(url: string) {
+  return { inline_keyboard: [[{ text: "🔗 Linkni ochish", url }]] };
+}
+
 /** Telegram HTML: yangi anketa linki haqida xabar */
 export function formatInviteMessageHtml(created: {
   url: string;
@@ -483,7 +487,7 @@ export function formatInviteMessageHtml(created: {
     `🔢 Ariza: <code>${created.application.applicationNo}</code>`,
     `⏳ Amal qiladi: <b>24 soat</b> (${until} gacha)`,
     "",
-    "🔗 <b>Link</b> (bosib nusxa oling):",
+    "🔗 <b>Link</b> (bosib nusxa oling yoki pastdagi tugma bilan oching):",
     `<code>${created.url}</code>`,
     "",
     "📌 <b>Qanday ishlaydi</b>",
